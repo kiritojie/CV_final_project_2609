@@ -1,0 +1,51 @@
+id,truth,run,degrees,prediction,probability
+desk_0205,desk,max1_s17,0,night_stand,0.189859
+table_0458,table,max1_s17,0,table,0.757334
+dresser_0201,dresser,max1_s17,0,night_stand,0.714623
+chair_0950,chair,max1_s17,0,monitor,0.534293
+night_stand_0220,night_stand,max1_s17,0,bed,0.582618
+bathtub_0128,bathtub,max1_s17,0,bed,0.455301
+bed_0516,bed,max1_s17,0,bed,0.349707
+monitor_0466,monitor,max1_s17,0,monitor,0.777712
+sofa_0755,sofa,max1_s17,0,bed,0.423468
+toilet_0345,toilet,max1_s17,0,toilet,0.999770
+desk_0205,desk,max3_s17,0 30 60,night_stand,0.791015
+table_0458,table,max3_s17,0 30 60,table,0.760437
+dresser_0201,dresser,max3_s17,0 30 60,night_stand,0.930191
+chair_0950,chair,max3_s17,0 30 60,bed,0.780253
+night_stand_0220,night_stand,max3_s17,0 30 60,night_stand,0.633597
+bathtub_0128,bathtub,max3_s17,0 30 60,sofa,0.556963
+bed_0516,bed,max3_s17,0 30 60,bed,0.761525
+monitor_0466,monitor,max3_s17,0 30 60,monitor,0.921156
+sofa_0755,sofa,max3_s17,0 30 60,bed,0.799624
+toilet_0345,toilet,max3_s17,0 30 60,toilet,0.999592
+desk_0205,desk,max3_s17,0 120 240,desk,0.484106
+table_0458,table,max3_s17,0 120 240,desk,0.516819
+dresser_0201,dresser,max3_s17,0 120 240,night_stand,0.872469
+chair_0950,chair,max3_s17,0 120 240,chair,0.956894
+night_stand_0220,night_stand,max3_s17,0 120 240,dresser,0.525449
+bathtub_0128,bathtub,max3_s17,0 120 240,bathtub,0.883888
+bed_0516,bed,max3_s17,0 120 240,bed,0.671667
+monitor_0466,monitor,max3_s17,0 120 240,monitor,0.775862
+sofa_0755,sofa,max3_s17,0 120 240,bed,0.658658
+toilet_0345,toilet,max3_s17,0 120 240,toilet,0.999525
+desk_0205,desk,mean3_s17,0 120 240,desk,0.637814
+table_0458,table,mean3_s17,0 120 240,desk,0.547939
+dresser_0201,dresser,mean3_s17,0 120 240,night_stand,0.875466
+chair_0950,chair,mean3_s17,0 120 240,chair,0.966473
+night_stand_0220,night_stand,mean3_s17,0 120 240,night_stand,0.641204
+bathtub_0128,bathtub,mean3_s17,0 120 240,bathtub,0.713865
+bed_0516,bed,mean3_s17,0 120 240,bed,0.783608
+monitor_0466,monitor,mean3_s17,0 120 240,monitor,0.889901
+sofa_0755,sofa,mean3_s17,0 120 240,bed,0.651659
+toilet_0345,toilet,mean3_s17,0 120 240,toilet,0.999389
+desk_0205,desk,attention3_s17,0 120 240,desk,0.722626
+table_0458,table,attention3_s17,0 120 240,desk,0.542507
+dresser_0201,dresser,attention3_s17,0 120 240,night_stand,0.866573
+chair_0950,chair,attention3_s17,0 120 240,chair,0.969072
+night_stand_0220,night_stand,attention3_s17,0 120 240,night_stand,0.556118
+bathtub_0128,bathtub,attention3_s17,0 120 240,bathtub,0.866314
+bed_0516,bed,attention3_s17,0 120 240,bed,0.906816
+monitor_0466,monitor,attention3_s17,0 120 240,monitor,0.822452
+sofa_0755,sofa,attention3_s17,0 120 240,sofa,0.682537
+toilet_0345,toilet,attention3_s17,0 120 240,toilet,0.999788

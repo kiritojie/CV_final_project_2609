@@ -1,38 +1,84 @@
 # ViewFusion
 
-**Where should three cameras look?** This CS460 project compares adjacent and evenly spaced viewpoints for category recognition on ModelNet10. The experiment uses the same objects, classifier weights and number of images in both conditions. The [study plan](PROTOCOL.md) defines the comparison before test evaluation.
+**Where should three cameras look?** On 908 held-out ModelNet10 objects, spacing three cameras by 120° reached **90.27%** accuracy. Three neighboring views at 30° intervals reached **89.02%** with exactly the same classifiers. The paired difference was **+1.25 percentage points** (95% object-bootstrap interval +0.74 to +1.78).
 
-## Check the Windows environment
+This is a CS460 development prototype. The [study plan](PROTOCOL.md) records the protocol, background and data audit. See [the learning guide in Chinese](LEARN.md) for the code walkthrough and [the submission checklist](SUBMISSION.md) for preparing a separate instructor copy.
 
-The tested setup uses 64-bit Python 3.12, PyTorch 2.14.1 and torchvision 0.29.1 with CUDA 13.0. The check requires a CUDA-capable NVIDIA GPU and compatible driver. See the [PyTorch installation table](https://pytorch.org/get-started/previous-versions/) for the package pairing.
+![All 220 triples, with a per-class breakdown of uniform minus adjacent recall](runs/v1/figures/angles.png)
 
-Run these commands from the repository root in PowerShell. For an existing environment, start at the last two commands.
+Each point is a three-camera layout, averaged over three runs. The ring identifies the validation choice. For the primary comparison, average over all starts within each layout and over seeds within each object. Both policies use every angle equally. The 10 examples in the explorer are illustrative cases selected after evaluation. All reported accuracy and macro-F1 values here use the full test split.
+
+## Results
+
+| Policy | Accuracy (%) | Macro-F1 (%) |
+| --- | ---: | ---: |
+| One view, averaged over starting angles | 84.46 | 83.88 |
+| Three adjacent, max | 89.02 | 88.76 |
+| Three sampled uniformly without replacement, max | 89.80 | 89.55 |
+| Three evenly spaced, max | 90.27 | 90.04 |
+| Three evenly spaced, mean | 90.74 | 90.54 |
+| Three evenly spaced, attention | 90.77 | 90.58 |
+| Fixed triple chosen on validation, max | 91.48 | 91.18 |
+| Twelve, max | 90.86 | 90.54 |
+
+The fixed triple (60°, 240°, 270°) uses the common orientation of ModelNet10 and may not transfer to objects facing arbitrary directions. Attention and mean pooling were close. When one view was blurred, the attention model assigned it 11.82% weight on average, down from 33.33%, and accuracy fell to 88.70%.
+
+![Accuracy by view count and a follow-up that changes only the rotation of the square](runs/v1/figures/counts.png)
+
+**Exploratory follow-up.** Four evenly spaced views averaged 88.17%. Rotating a fixed four-view model's camera square by 30° changed accuracy from 81.64% to 91.70%. Replacing the square with offsets (0°, 60°, 120°, 240°), averaged over rotations, reached 90.43%. This comparison was added after seeing the four-view dip. It cannot isolate why the layout matters.
+
+## Windows setup
+
+Use 64-bit Python 3.12 from this directory. These pinned packages were tested with an RTX 4060 Laptop GPU and a CUDA 13.0 compatible driver. The check in `check_env.py` requires CUDA. The example and saved-head replay also work on CPU. See the [PyTorch version table](https://pytorch.org/get-started/previous-versions/) for alternative builds.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements-windows.txt
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe check_env.py
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install --upgrade pip
+& $py -m pip install -r requirements-windows.txt
+& $py -m pip check
+& $py test_viewfusion.py
 ```
 
-The check runs a forward pass and an optimizer step, reloads an in-memory checkpoint, compares predictions and exercises image processing, plotting and evaluation. It finishes with `PASS  Environment ready. Synthetic check only.`
+## Verify the saved runs
 
-## Run the experiment
-
-Run the following from the project directory using the Python environment above.
+A fresh GitHub checkout includes the trainable heads and logs. Original CAD objects and their images stay out of Git. On the first run without `samples/features.pt`, the sample code retrieves the [official ModelNet10 ZIP](https://3dvision.princeton.edu/projects/2014/3DShapeNets/ModelNet10.zip) (473 MB) and [ResNet-18 weights](https://download.pytorch.org/models/resnet18-f37072fd.pth) (47 MB). The local instructor package includes the held-out feature inputs for offline checking. Use the same PowerShell session as above.
 
 ```powershell
-.\.venv\Scripts\python.exe test_viewfusion.py
-.\.venv\Scripts\python.exe prepare.py --workers 8
-.\.venv\Scripts\python.exe features.py
-.\.venv\Scripts\python.exe train.py --name v1
+& $py main.py
+& $py main.py --id desk_0205 --angles 0 30 60
+& $py sample.py
+& $py plot.py --loss-only --output output/curve_check
 ```
 
-`prepare.py` retrieves the official CAD archive and renders twelve views per object. `features.py` downloads the frozen ResNet-18 encoder and caches its outputs. `train.py` writes the settings, loss log and validation-selected heads to a new folder in `runs/`. For a short practice run, use `train.py --name practice --quick`. Keep separate names for separate runs.
+For `desk_0205` the truth is desk. With `max3_s17`, the default 0°, 120°, 240° layout predicts desk. Switching to 0°, 30°, 60° yields night_stand. The replay checks 50 labels against [saved predictions](runs/v1/sample_predictions.csv). The plot command reads the [unaltered CSV](runs/v1/history.csv) and generates `output/curve_check/loss.png`. To start from the mesh again, use `sample.py --from-cad`.
 
-Use the [submission checklist](SUBMISSION.md) to prepare a separate package for the instructor. The working repository and the course submission have different contents.
+```powershell
+& $py demo.py
+```
 
-## Assistance
+Open `demo_data/ViewFusion.html` in Edge or Chrome. Building the file needs the original CAD archive. Once built, the page is self-contained. Dragging the preview rotates the mesh. Changing the three marked cameras looks up predictions computed by the saved heads for all 220 triples for that object.
 
-This is an AI-assisted development version. OpenAI Codex helped with study design, environment setup, rendering, training code, experiments, testing and documentation. See the study plan for method and data sources.
+## Train and evaluate a new run
+
+The scripts use paths relative to their own directory. Use a fresh run name. For a short training exercise after feature extraction, run `train.py --quick --name practice` instead of the full comparison.
+
+```powershell
+& $py prepare.py --workers 8
+& $py features.py
+& $py train.py --name repeat
+& $py evaluate.py --name repeat
+& $py followup.py --name repeat
+& $py sample.py --name repeat --make-pack --save
+& $py sample.py --name repeat
+& $py plot.py --name repeat
+& $py demo.py --name repeat
+```
+
+The training script writes into a new folder, never replacing v1. Rebuild the local `cache/` in a new directory if the camera or rendering code changes. The 12 renderings stay together for each object. The split keeps all official test objects and excludes 141 training IDs with exact duplicate view stacks. This leaves 3,465 training and 385 validation objects. Split details appear in `cache/split.csv` after preparation.
+
+## Evidence and credits
+
+- [Run settings and source hashes](runs/v1/config.json), [training log](runs/v1/history.csv), [test metrics](runs/v1/scores.csv), [paired estimates](runs/v1/summary.json), [all camera triples](runs/v1/angles.csv) and [four-camera follow-up](runs/v1/followup.csv).
+- [Princeton ModelNet](https://modelnet.cs.princeton.edu/download.html) provides the CAD models for academic research. [Su et al.](https://openaccess.thecvf.com/content_iccv_2015/papers/Su_Multi-View_Convolutional_Neural_ICCV_2015_paper.pdf) and CS460 Lecture 13 motivated view pooling. The frozen backbone uses [torchvision ResNet-18 ImageNet-1K V1](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html). The study plan lists the method sources.
+- OpenAI Codex assisted with planning, generated the prototype code, ran the v1 training and evaluation commands, and produced the figures, documentation and checks. The v1 runs are an AI-assisted reference for study and independent replication. No personal rerun or student-authored implementation is claimed here.

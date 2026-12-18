@@ -1,0 +1,36 @@
+{
+  "seeds": [
+    17,
+    42,
+    73
+  ],
+  "models": [
+    "max1",
+    "max3",
+    "mean3",
+    "attention3",
+    "max2",
+    "max4",
+    "max6",
+    "max12"
+  ],
+  "epochs": 35,
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "weight_decay": 0.01,
+  "split_seed": 460,
+  "features": "ResNet18 IMAGENET1K_V1, frozen",
+  "selection": "Highest validation accuracy, earliest tie. All 220 triples for k=3, unique equally spaced starts otherwise.",
+  "primary": "max3 uniformly spaced minus adjacent, mean over starts and seeds within object",
+  "bootstrap_resamples": 5000,
+  "bootstrap_seed": 460,
+  "device": "cuda",
+  "split_sha256": "fe9098f50f9fdd6498f3c4def6d8133dbd4651555a0a18f42956cf2dad6b70fe",
+  "training_code": {
+    "prepare.py": "8b313f9e51a872553f1d5f9081f1ea402c3d6d934fc7258d9079970a4b6af302",
+    "render.py": "17e77f6b3284d2e9a6e6298d6e2b640e2e651e16e8baa421d7954d9d140de58b",
+    "features.py": "7084a8b342c33d990f066f1b76504443ccca63302d152e6b5734a38a4cf82461",
+    "model.py": "f1f4fbca4d566d758d99c01eefd83c7d1828cd340e1f2e4384024682575d1fe1",
+    "train.py": "b4acbc315d082561c801f91534f833538d4ae098c943709f923461b7bb423692"
+  }
+}

@@ -7,3 +7,7 @@
 *.pdf binary
 *.png binary
 *.jpg binary
+*.pt binary
+*.npz binary
+runs/v1/*.csv -text
+samples/ids.csv text eol=lf

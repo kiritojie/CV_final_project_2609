@@ -94,6 +94,7 @@ def train_all(name=None, quick=False):
     folder.mkdir(parents=True, exist_ok=False)
     print("Saving to", name, flush=True)
     config["device"] = device
+    config["encoder"] = data["encoder"]
     config["split_sha256"] = data["split_sha256"]
     config["run_ids"] = [f"{method}_s{seed}" for method in config["models"] for seed in config["seeds"]]
     config["training_code"] = {p: sha256((ROOT / p).read_text(encoding="utf-8").encode()).hexdigest()

@@ -12,8 +12,13 @@ from torchvision.models import resnet18, ResNet18_Weights
 
 from prepare import CACHE, CLASSES, ROOT, load_views, read_split, split_digest
 
+ENCODER = "resnet18-imagenet1k-v1-fp32"
+
 
 def load_encoder(device):
+    # 保持卷积精度一致，减小 GPU 批量提特征和 CPU 单张复查之间的误差。
+    if str(device).startswith("cuda"):
+        torch.backends.cudnn.allow_tf32 = False
     torch.hub.set_dir(str(ROOT / "data" / "torch" / "hub"))
     net = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
     net.fc = nn.Identity()  # 保留最后一层之前的 512 维特征。
@@ -63,6 +68,7 @@ def extract(blur=False):
                 print(f"{device}  {i}/{len(rows)} objects  {perf_counter() - start:.1f}s", flush=True)
     data = {
         "ids": ids,
+        "encoder": ENCODER,
         "split_sha256": audit["split_sha256"],
         "split_seed": audit["split_seed"],
         "silhouette_iou": audit["silhouette_iou"],
@@ -83,8 +89,8 @@ def load_features(blur=False):
     if not path.exists():
         raise FileNotFoundError("Run prepare.py and features.py before training or evaluation.")
     data = torch.load(path, map_location="cpu", weights_only=True)
-    if data["split_sha256"] != split_digest():
-        raise ValueError("Feature cache and split.csv disagree. Run features.py again.")
+    if data.get("encoder") != ENCODER or data["split_sha256"] != split_digest():
+        raise ValueError("The encoder or split changed. Run features.py again.")
     return data
 
 

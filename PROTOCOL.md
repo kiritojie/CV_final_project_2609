@@ -22,6 +22,8 @@ Freeze [ResNet-18](https://docs.pytorch.org/vision/stable/models/generated/torch
 
 Use validation accuracy for checkpoint selection, with the first epoch winning ties. For three views, average correctness over all 220 unordered triples. At other budgets use all distinct equally spaced groups. Fit no classifier or hyperparameter on the test split.
 
+**Numerical reproducibility.** An initial v2 pass on the new split used default cuDNN convolution settings. All 50 saved classes agreed on CPU, but the largest top-score difference was 0.00203 in probability. That failed the 0.0001 replay tolerance. With TF32 convolution disabled, the same checkpoint check reduced this to about 0.000005. Regenerate both feature grids and retrain all settings in FP32. Use this repeat throughout, irrespective of whether its accuracy increases or decreases.
+
 ## Evaluation
 
 1. **Primary comparison.** For the same three-view max-pooled model, compare the four distinct equally spaced triples with the twelve adjacent triples including wraparound. Within each condition every angle is represented equally. Compute correctness for each triple separately. Average within each object and then across the three seeds. The effect is the mean paired difference in percentage points. For 5,000 bootstrap draws, sample whole silhouette groups with replacement. Each sampled group contributes all its objects and their paired results. Divide by the number of sampled objects in that draw. Report the 2.5th and 97.5th percentiles. Repeat with equal weight per distinct group as a sensitivity check. These intervals condition on the fitted models.

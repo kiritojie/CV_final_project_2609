@@ -8,10 +8,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from evaluate import paired_interval, write_table
-from features import get_split
+from evaluate import check_split, object_groups, paired_interval, write_table
+from features import get_split, load_features
 from model import load_head, predict_groups
-from prepare import CACHE, ROOT
+from prepare import REFERENCE, ROOT
 
 
 def rotate(offsets):
@@ -39,7 +39,8 @@ def run(name):
     folder = ROOT / "runs" / name
     config = json.loads((folder / "config.json").read_text())
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    data = torch.load(CACHE / "features.pt", weights_only=True)
+    data = load_features()
+    check_split(data, config)
     rows = []
     comparisons = {}
     layouts = {"square": [0, 3, 6, 9], "triangle_plus_one": [0, 2, 4, 8]}
@@ -63,8 +64,9 @@ def run(name):
                                  accuracy=float(rates[layout].mean()), cosine=similarity.item()))
             effects.append(rates["triangle_plus_one"] - rates["square"])
         d = np.mean(effects, axis=0)
+        interval, equal_groups = paired_interval(d, object_groups(ids), config)
         comparisons[split] = dict(n=len(ids), change=float(d.mean()),
-                                  interval=paired_interval(d, config))
+                                  interval=interval, equal_groups=equal_groups)
         write_table(folder / f"quartets_{split}.csv", compare_quartets(x, y, heads))
     write_table(folder / "followup.csv", rows)
     (folder / "followup.json").write_text(json.dumps(comparisons, indent=2))
@@ -73,5 +75,5 @@ def run(name):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="v1")
+    parser.add_argument("--name", default=REFERENCE)
     run(parser.parse_args().name)

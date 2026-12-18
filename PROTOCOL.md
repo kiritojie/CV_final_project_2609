@@ -1,4 +1,6 @@
-# Three views of a new object
+# Three views of a new object · revised protocol
+
+This revision follows the first evaluation. The question and primary comparison are unchanged. A data audit motivated a new split. The tests with rotated cameras are exploratory because they were designed after seeing the first results on ModelNet10. The same 908 test IDs are used again, so this revision is not an independent confirmation on another dataset.
 
 ## Question and prediction
 
@@ -6,7 +8,9 @@ For the same classifier and the same budget of three images, does spacing the ca
 
 ## Data and representation
 
-Use [Princeton ModelNet10](https://modelnet.cs.princeton.edu/download.html), a collection of orientation-aligned CAD models in ten categories. The input is rendered imagery and the target is the object category. Preserve all 908 official test objects. Hash the 12 ordered pixel arrays of each object. Exclude training entries in exact duplicate groups, including conflicting labels. Split the remaining official training objects by class, with 10% rounded to the nearest object for validation and seed 460. No views of an object cross splits.
+Use [Princeton ModelNet10](https://modelnet.cs.princeton.edu/download.html), a collection of orientation-aligned CAD models in ten categories. The input is rendered imagery and the target is the object category. Preserve all 908 official test objects. Group inputs before splitting or training. Treat a pixel below 255 as foreground. Compare the twelve full-resolution foreground masks under all cyclic shifts of their camera order. Equal sequences share a group, regardless of the assigned class. Exclude all training members of repeated groups, even when the other members are also on the training side. This conservative rule can exclude distinct shapes with identical silhouettes. It cannot rule out all near duplicates.
+
+The grouping uses test geometry solely to prevent overlaps. No test labels, errors or classifier scores enter the group key. Split the remaining official training objects within class, with 10% rounded to the nearest object for validation and seed 460. All views of an object stay together.
 
 Center each bounding box, scale by the farthest vertex from its center, and render at 30° elevation. The first camera faces the object from the negative y direction. Azimuth advances by 30°. Orthographic projection, triangle depth testing, two-sided shading and 2× supersampling produce grayscale images at 224 × 224. The encoder sees three copies of the grayscale channel with ImageNet normalization.
 
@@ -18,14 +22,22 @@ Use validation accuracy for checkpoint selection, with the first epoch winning t
 
 ## Evaluation
 
-1. **Primary comparison.** For the same three-view max-pooled model, compare the four distinct equally spaced triples with the twelve adjacent triples including wraparound. Within each condition every angle is represented equally. Compute correctness for each triple separately. Average within each object and then across the three seeds. The effect is the mean paired difference in percentage points. Resample objects, retaining all their predictions, for a 95% percentile bootstrap interval. This interval describes object sampling variability given the fitted models.
+1. **Primary comparison.** For the same three-view max-pooled model, compare the four distinct equally spaced triples with the twelve adjacent triples including wraparound. Within each condition every angle is represented equally. Compute correctness for each triple separately. Average within each object and then across the three seeds. The effect is the mean paired difference in percentage points. For 5,000 bootstrap draws, sample whole silhouette groups with replacement. Each sampled group contributes all its objects and their paired results. Divide by the number of sampled objects in that draw. Report the 2.5th and 97.5th percentiles. Repeat with equal weight per distinct group as a sensitivity check. These intervals condition on the fitted models.
 2. **Angle selection.** Report the exact average over all 220 triples as a random-view reference. Select one fixed triple only by the highest mean validation accuracy over seeds. Resolve a tie by the first combination in ascending index order. Compare this choice with the rotation-averaged policies on the test split. An advantage at one fixed orientation may reflect the dataset alignment.
 3. **View count.** Compare 1, 2, 3, 4, 6 and 12 evenly spaced views with max pooling. Heads are trained separately at their own budgets. Count once per prediction, without averaging logits over starts.
 4. **Fusion and impaired input.** Compare max, mean and learned attention for the same three evenly spaced views. Rotate a Gaussian blur (37 × 37, σ = 6 pixels) over one of the three inputs. Also remove one view without retraining. Compare attention scores on the same view before and after blur. A high score alone cannot establish a causal explanation.
 
 Report accuracy and macro-F1. For each seed and policy, form one confusion matrix over its object and camera-group pairs, then compute macro-F1. Each object has the same number of groups within a policy. Do not treat these pairs as independent objects. For fixed examples use seed 17 and the explicitly stated angle indices. No test-time selection of the best angle for an individual object.
 
-**Data audit before test evaluation.** The rendering pass found 903 distinct ordered view stacks among 908 test IDs. Keep the official test split for the main result and repeat the paired comparison with one vote per distinct stack as a sensitivity check. Of the 141 excluded training IDs, 54 matched a test rendering and 87 belonged to repeated groups inside the training split. The resulting training and validation sizes are 3,465 and 385.
+## Why the split changed
+
+The v1 filter hashed the images in a fixed order. It removed 141 training IDs but missed `table_0194` and `table_0397`. Moving the first six images of one object to the end gives twelve pixel-identical views of the other object. Allowing rotations with exact grayscale matching would exclude 148 training IDs. Matching foreground masks under rotation marks 306 training IDs, including 82 in groups that also contain a test object. The official test IDs form 900 mask groups. Matching silhouettes is a screening rule, not proof that each such pair came from a single CAD file.
+
+## Additional checks motivated by v1
+
+1. **Keep spacing fixed, rotate the rig.** For the selected triple, report accuracy at its validation-selected orientation and then average over all twelve 30° rotations of the same layout. Compare that rotation average with the corresponding average for adjacent and uniform layouts. Use the same three-view max heads in every case.
+2. **Render halfway between the training angles.** Render new views at 15°, 45°, …, 345° for all 908 test objects. Keep elevation, lighting, preprocessing, seeds and checkpoints unchanged. Do not interpolate the old images. Repeat the uniform-minus-adjacent comparison and calculate the paired change in that difference relative to the original angles. These are new views of the same objects.
+3. **Examine the four-view dip.** Keep each four-view max head fixed. Report all six distinct square rotations in 15° increments from 0° through 75°. Retain the initial comparison of 495 quartets and the alternative offsets (0°, 60°, 120°, 240°) on the original grid. Do not use test results to select a new deployment layout.
 
 ## Background
 

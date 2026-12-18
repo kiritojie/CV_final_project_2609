@@ -1,5 +1,7 @@
 # ViewFusion
 
+> **Correction to v1.** An input audit found that test object `table_0397` and training object `table_0194` have identical images after a 180° rotation of the camera sequence. The original fixed-order check missed this pair. The results below are historical. The [revised protocol](PROTOCOL.md) specifies a stricter grouping rule and a rotation experiment before retraining.
+
 **Where should three cameras look?** On 908 held-out ModelNet10 objects, spacing three cameras by 120° reached **90.27%** accuracy. Three neighboring views at 30° intervals reached **89.02%** with exactly the same classifiers. The paired difference was **+1.25 percentage points** (95% object-bootstrap interval +0.74 to +1.78).
 
 This is a CS460 development prototype. The [study plan](PROTOCOL.md) records the protocol, background and data audit. See [the learning guide in Chinese](LEARN.md) for the code walkthrough and [the submission checklist](SUBMISSION.md) for preparing a separate instructor copy.

@@ -1,6 +1,7 @@
 """Package only the curated instructor copy. No downloads or uploads."""
 
 import argparse
+import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -32,7 +33,7 @@ def collect(source: Path) -> list[Path]:
 
 def build(root: Path = ROOT, review: bool = False) -> Path:
     source = root / "submission"
-    files = collect(source)
+    files = [p for p in collect(source) if p != Path("SHA256SUMS.txt")]
     filename = "ViewFusion_v1_review.zip" if review else "CS460_Final_Project.zip"
     out = root / "dist" / filename
     out.parent.mkdir(exist_ok=True)
@@ -42,6 +43,14 @@ def build(root: Path = ROOT, review: bool = False) -> Path:
             for relative in files:
                 print(relative.as_posix())
                 archive.write(source / relative, relative.as_posix())
+        # Reopen to hash the actual ZIP entries with their portable path names.
+        with ZipFile(draft, "a", compression=ZIP_DEFLATED) as archive:
+            checksums = []
+            for name in archive.namelist():
+                with archive.open(name) as stored:
+                    digest = hashlib.file_digest(stored, "sha256").hexdigest()
+                checksums.append(digest + "  " + name)
+            archive.writestr("SHA256SUMS.txt", "\n".join(checksums) + "\n")
         size = draft.stat().st_size
         if size > LIMIT:
             raise ValueError(f"ZIP is {size:,} bytes. Limit is {LIMIT:,}. See SUBMISSION.md.")
@@ -49,7 +58,7 @@ def build(root: Path = ROOT, review: bool = False) -> Path:
             if archive.testzip() is not None:
                 raise ValueError("ZIP integrity check failed.")
         draft.replace(out)
-    print(f"Built {out.name} with {len(files)} files and {size:,} bytes in dist/.")
+    print(f"Built {out.name} with {len(files) + 1} files and {size:,} bytes in dist/.")
     print("Extract it and follow the instructor README to verify the run and figures.")
     return out
 

@@ -95,6 +95,12 @@ The scripts use paths relative to their own directory. Use a fresh run name. For
 
 The training script writes into a new folder, never replacing v1. Rebuild the local `cache/` in a new directory if the camera or rendering code changes. The 12 renderings stay together for each object. The split keeps all official test objects and excludes 141 training IDs with exact duplicate view stacks. This leaves 3,465 training and 385 validation objects. Split details appear in `cache/split.csv` after preparation.
 
+## Reproduction checks
+
+The v1 training and evaluation were repeated twice on the original Windows machine, once from saved features and once from fresh official downloads. All 42 files under `runs/v1/` matched byte for byte in both repeats. Rebuilding from the downloads also reproduced all 4,899 rendered image stacks, the split, both feature caches and the local demo. A separate PyTorch CPU installation recovered all 50 example labels from the original meshes and from the packaged features. The extracted review ZIP reproduced the four plots and the run index. Results on other machines can vary.
+
+For a short exercise after feature extraction, open [learn_step.py](learn_step.py) in PyCharm. It runs one CPU update on the first batch of `max3_s17`, prints a weight and its gradient, and leaves the saved checkpoints untouched.
+
 ## Evidence and credits
 
 - The [per-run configuration index](configs/v1.csv) ties each run ID to its settings, selected epoch, checkpoint and SHA-256. For example, `max3_s17` means max pooling over three views, seed 17. Its first validation maximum was epoch 34. The [original configuration](runs/v1/config.json) records the shared settings and hashes of the training files.

@@ -13,6 +13,15 @@ button:hover,select:hover{border-color:var(--teal)}
 button:focus-visible,select:focus-visible{outline:3px solid #e09c38;outline-offset:2px}
 button[aria-pressed=true]{background:#e5f4ef;border-color:var(--teal);color:#005956;font-weight:600}
 header{background:#112d39;color:white}
+.turnbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:13px}
+.turnbar .buttons{gap:5px}
+.turnbar button{padding:4px 10px}
+#turnValue{width:38px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+#gridTag{color:var(--teal)}
+#ci{font-size:14px}
+#shiftstats{margin:8px 0 2px}
+#study .intro{flex-wrap:wrap}
+@media(max-width:430px){.turnbar{gap:6px}#gridTag{display:none}.turnbar button{padding:4px 7px}.row{gap:8px} .slot .row{gap:0}}
 nav,main{width:min(1210px,94%);margin:auto}
 nav,.row,.intro,.toolbar,.navbuttons,.buttons,.tags{display:flex;align-items:center;gap:12px}
 nav{min-height:65px;justify-content:space-between}
@@ -93,7 +102,7 @@ nav{min-height:56px}.brand{font-size:18px}.logo{width:22px}.navbuttons button{fo
 <main>
 <section id="lab">
 <div class="intro">
-<div><h1>Which three views would you choose?</h1><p class="sub">Keep the object fixed and compare predictions as you move the cameras.</p></div>
+<div><h1>Which three views would you choose?</h1><p class="sub">Select a layout, then rotate all three cameras in 15° steps.</p></div>
 <label class="row small">Test object <select id="object" aria-label="Choose a test object"></select></label>
 </div>
 <div class="grid">
@@ -105,10 +114,11 @@ nav{min-height:56px}.brand{font-size:18px}.logo{width:22px}.navbuttons button{fo
 <div class="control panel">
 <div class="toolbar">
 <h2>Camera layout</h2>
-<div class="buttons" id="presets"><button data-view="0-1-2">Adjacent</button><button data-view="0-4-8">Uniform</button><button id="chosen">Validation pick</button></div>
+<div class="buttons" id="presets"><button data-view="0-1-2">Adjacent</button><button data-view="0-4-8">Uniform</button><button id="chosen">Validation layout</button></div>
 </div>
+<div class="turnbar"><div class="buttons"><button id="back" aria-label="Turn all cameras back 15 degrees">−15°</button><strong id="turnValue" aria-live="polite">0°</strong><button id="next" aria-label="Turn all cameras forward 15 degrees">+15°</button><button class="small" id="zero">Reset turn</button></div><span class="small" id="gridTag">Original views</span></div>
 <div id="slots" class="slots"></div>
-<p class="small">Bars show the learned attention weight of each selected view.</p>
+<p class="small">Bars show attention weights. Select a view to inspect it in 3D.</p>
 <table aria-live="polite">
 <thead><tr><th>Fusion</th><th>Prediction</th><th>Match</th><th>Top score</th></tr></thead>
 <tbody id="predictions"></tbody>
@@ -116,17 +126,18 @@ nav{min-height:56px}.brand{font-size:18px}.logo{width:22px}.navbuttons button{fo
 </div>
 </div>
 <div class="panel catalog">
-<div class="row across"><h2>12 camera positions</h2><p class="help">Select a slot above, then click a new angle below to replace it.</p></div>
+<div class="row across"><h2>12 camera positions</h2><p class="help">Select a view above, then choose a replacement below.</p></div>
 <div id="views"></div>
 </div>
-<footer>ModelNet10 · 10 selected test objects · Seed 17 · Scores come from saved models for all 220 triples. The preview is independent of the classifier.</footer>
+<footer id="record"></footer>
 </section>
 <section id="study" hidden>
-<div class="intro"><div><h1>Three cameras, equal image budgets</h1><p class="sub">Max pooling · 908 official test objects · Three training seeds</p></div></div>
+<div class="intro"><div><h1>Three cameras, equal image budgets</h1><p class="sub">Max pooling · 908 official test objects · Three training seeds</p></div>
+<div class="buttons" id="grids"><button data-offset="0" aria-pressed="true">Original grid</button><button data-offset="15">Shifted by 15°</button></div></div>
 <div class="steps"><div class="panel"><span class="small">Adjacent views</span><strong id="adj"></strong></div><div class="panel"><span class="small">Uniform views</span><strong id="uni"></strong></div><div class="panel"><span class="small">Paired gain</span><strong id="gain"></strong></div></div>
 <p id="ci" class="sub"></p>
 <div class="panel study">
-<div class="buttons" id="chartButtons"><button data-plot="angles">Camera triples</button><button data-plot="counts">View budget</button><button data-plot="loss">Training log</button><button data-plot="confusion">Errors</button></div>
+<div class="buttons" id="chartButtons"><button data-plot="rotation">Rig rotation</button><button data-plot="angles">Camera triples</button><button data-plot="counts">View budget</button><button data-plot="loss">Training log</button><button data-plot="confusion">Errors</button></div>
 <img id="plot" alt="Experiment plot"><p id="caption"></p>
 </div>
 <footer>Results cover the full test split. The ten objects in Explorer were selected to illustrate both successes and failures.</footer>
@@ -138,28 +149,42 @@ const el=id=>document.getElementById(id);
 const pct=x=>(100*x).toFixed(1)+'%';
 const names=['Max','Mean','Attention'];
 let current=data.objects[0], views=[0,4,8], active=0;
-let azimuth=30, elevation=30;
+let azimuth=30, elevation=30, turn=0;
 
-function showRing(){
+// A half-step switches to a separately rendered set of twelve views.
+function position(index){return (index+Math.floor(turn/30))%12}
+function degrees(i){return i*30+turn%30}
+function pictures(){return turn%30 ? current.shifted : current.png}
+
+function showRing(selected){
   let svg='<circle cx="50" cy="50" r="38" fill="none" stroke="#91aaa8" stroke-width="1"/>';
   for(let i=0;i<12;i++){
-    let x=50+38*Math.sin(i*Math.PI/6),y=50+38*Math.cos(i*Math.PI/6);
-    if(views.includes(i))svg+='<path d="M50 50L'+x+' '+y+'" stroke="#006c69" stroke-width="1.6"/>';
-    svg+='<circle cx="'+x+'" cy="'+y+'" r="'+(views.includes(i)?5:2.8)+'" fill="'+(views.includes(i)?'#006c69':'#91aaa8')+'"/>';
+    const angle=degrees(i)*Math.PI/180;
+    const x=50+38*Math.sin(angle), y=50+38*Math.cos(angle);
+    if(selected.includes(i))svg+='<path d="M50 50L'+x+' '+y+'" stroke="#006c69" stroke-width="1.6"/>';
+    svg+='<circle cx="'+x+'" cy="'+y+'" r="'+(selected.includes(i)?5:2.8)+'" fill="'+(selected.includes(i)?'#006c69':'#91aaa8')+'"/>';
   }
   el('ring').innerHTML=svg+'<circle cx="50" cy="50" r="3" fill="#112d39"/>';
 }
 function cameraImage(i){
-  return '<img alt="View at '+(i*30)+' degrees" src="data:image/png;base64,'+current.png[i]+'">';
+  return '<img alt="View at '+degrees(i)+' degrees" src="data:image/png;base64,'+pictures()[i]+'">';
+}
+function catalog(){
+  el('views').innerHTML=pictures().map((_,i)=>'<button class="photo" data-i="'+i+'" onclick="choose('+i+')">'+cameraImage(i)+degrees(i)+'°</button>').join('');
 }
 function update(){
-  const ordered=views.slice().sort((a,b)=>a-b);
-  const key=ordered.join('-'), entry=current.pred[key];
+  const selected=views.map(position);
+  const ordered=selected.slice().sort((a,b)=>a-b);
+  const key=ordered.join('-');
+  const lookup=turn%30 ? current.shiftedPred : current.pred;
+  const entry=lookup[key];
   el('truth').textContent=current.label.replace('_',' ');
-  el('slots').innerHTML=views.map((i,j)=>{
+  el('turnValue').textContent=turn+'°';
+  el('gridTag').textContent=turn%30?'Half-step views':'Original views';
+  el('slots').innerHTML=selected.map((i,j)=>{
     const weight=entry.weights[ordered.indexOf(i)];
     return '<button class="slot" aria-pressed="'+(j===active)+'" onclick="slot('+j+')">'+cameraImage(i)+
-      '<span class="row"><b>'+i*30+'°</b><span class="weight">'+pct(weight)+'</span></span>'+
+      '<span class="row"><b>'+degrees(i)+'°</b><span class="weight">'+pct(weight)+'</span></span>'+
       '<div class="track"><span style="width:'+pct(weight)+'"></span></div></button>';
   }).join('');
   el('predictions').innerHTML=entry.models.map(([label,p],i)=>{
@@ -167,21 +192,33 @@ function update(){
     return '<tr><td>'+names[i]+'</td><td>'+label.replace('_',' ')+'</td><td class="'+(match?'good':'miss')+'">'+
       (match?'Yes':'No')+'</td><td>'+pct(p)+'</td></tr>';
   }).join('');
-  for(const b of el('presets').children)b.setAttribute('aria-pressed',b.dataset.view===key);
-  for(const b of el('views').children)b.setAttribute('aria-pressed',views.includes(Number(b.dataset.i)));
-  showRing();
-  if(!el('fallback').hidden)el('fallback').src='data:image/png;base64,'+current.png[views[active]];
+  const base=views.slice().sort((a,b)=>a-b).join('-');
+  for(const b of el('presets').children)b.setAttribute('aria-pressed',b.dataset.view===base);
+  for(const b of el('views').children)b.setAttribute('aria-pressed',selected.includes(Number(b.dataset.i)));
+  showRing(selected);
+  if(!el('fallback').hidden)el('fallback').src='data:image/png;base64,'+pictures()[selected[active]];
 }
-function slot(i){active=i;update()}
+function slot(i){
+  active=i;
+  update();
+  if(preview){azimuth=degrees(position(views[i]));elevation=30;preview.draw()}
+  el('slots').children[i].focus({preventScroll:true});
+}
 function choose(i){
-  if(views.includes(i))active=views.indexOf(i);
-  else {views[active]=i;active=(active+1)%3}
+  const original=(i-Math.floor(turn/30)+12)%12;
+  if(views.includes(original))active=views.indexOf(original);
+  else {views[active]=original;active=(active+1)%3}
+  update();
+}
+function rotate(step){
+  turn=(turn+step+360)%360;
+  catalog();
   update();
 }
 function loadObject(){
   current=data.objects[Number(el('object').value)];
-  el('views').innerHTML=current.png.map((_,i)=>'<button class="photo" data-i="'+i+'" onclick="choose('+i+')">'+cameraImage(i)+i*30+'°</button>').join('');
   if(preview)preview.load(current.mesh);
+  catalog();
   resetPose();
   update();
 }
@@ -189,6 +226,10 @@ el('object').innerHTML=data.objects.map((o,i)=>'<option value="'+i+'">'+o.id+'</
 el('object').onchange=loadObject;
 el('chosen').dataset.view=data.results.chosen_degrees.map(d=>d/30).join('-');
 for(const b of el('presets').children)b.onclick=()=>{views=b.dataset.view.split('-').map(Number);active=0;update()};
+el('back').onclick=()=>rotate(-15);
+el('next').onclick=()=>rotate(15);
+el('zero').onclick=()=>rotate(-turn);
+el('record').textContent=data.run+' · ModelNet10 · Seed 17 · Each of the ten examples has 220 triples on each of two camera grids. Scores come from the saved heads. Dragging only rotates the preview.';
 
 // The mesh is only for inspection. Predictions always use the three marked cameras.
 function makePreview(){
@@ -258,18 +299,25 @@ if(!preview){
 function resetPose(){azimuth=30;elevation=30;if(preview)preview.draw()}
 el('reset').onclick=resetPose;
 window.addEventListener('resize',()=>{if(preview)preview.draw()});
-const stats=data.results;
-el('adj').textContent=(100*stats.adjacent).toFixed(2)+'%';
-el('uni').textContent=(100*stats.uniform).toFixed(2)+'%';
-el('gain').textContent='+'+(100*stats.effect).toFixed(2)+' pp';
-el('ci').textContent='95% paired bootstrap interval over test objects: '+stats.interval.map(x=>(x*100).toFixed(2)).join(' to ')+' percentage points.';
+function gridStats(key){
+  const stats=data.rotation[key];
+  const number=x=>(100*x).toFixed(2);
+  el('adj').textContent=number(stats.adjacent)+'%';
+  el('uni').textContent=number(stats.uniform)+'%';
+  el('gain').textContent=(stats.gain>=0?'+':'')+number(stats.gain)+' pp';
+  el('ci').textContent='The 95% paired bootstrap interval spans '+stats.interval.map(number).join(' to ')+' percentage points. Each draw keeps related objects together in '+data.results.equal_groups.n+' silhouette groups.';
+  for(const b of el('grids').children)b.setAttribute('aria-pressed',b.dataset.offset===key);
+}
+for(const b of el('grids').children)b.onclick=()=>gridStats(b.dataset.offset);
 const labels={
+  rotation:'Each point on the left averages three seeds at a fixed rotation. The validation layout rotates with the rig. The intervals at right resample whole silhouette groups.',
   angles:'Each point is one camera triple. The ring marks the validation choice. Class differences are recall changes on the same test objects.',
-  counts:'The line connects means across seeds. Small dots show individual runs. The follow-up holds the four-view head fixed while rotating the camera square.',
+  counts:'The line connects means across seeds. Small dots show individual runs. At right the same square turns in 15° steps. Circles show the original angles and diamonds the new angles.',
   loss:'Raw epochs from the two seed 17 runs. Dots mark the saved validation checkpoints. The three-view model is evaluated over all 220 triples.',
   confusion:'Rows show ground-truth classes. The percentages combine four distinct uniform triples and three seeds. Values below 0.5% are hidden.'
 };
 function plot(key){
+  el('plot').alt=labels[key];
   el('plot').src='data:image/png;base64,'+data.plots[key];
   el('caption').textContent=labels[key];
   for(const b of el('chartButtons').children)b.setAttribute('aria-pressed',b.dataset.plot===key);
@@ -280,10 +328,11 @@ function tab(results){
   el('explore').setAttribute('aria-pressed',!results);
   el('results').setAttribute('aria-pressed',results);
   if(!results&&preview)preview.draw();
+  if(results)gridStats(String(turn%30));
 }
 el('explore').onclick=()=>tab(false);
 el('results').onclick=()=>tab(true);
-loadObject();plot('angles');
+loadObject();gridStats('0');plot('rotation');
 </script>
 </body>
 </html>

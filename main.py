@@ -17,13 +17,13 @@ from sample import load_pack, read_sheet, sample_rows
 def angle_indices(angles):
     if len(angles) != 3 or len(set(angles)) != 3:
         raise ValueError("Choose three different angles")
-    if any(a not in range(0, 360, 30) for a in angles):
-        raise ValueError("Use 0, 30, ..., 330 degrees")
-    return [a // 30 for a in angles]
+    if any(a not in range(0, 360, 15) for a in angles):
+        raise ValueError("Use 0, 15, ..., 345 degrees")
+    return [a // 15 for a in angles]
 
 
 def read_input(path, angles):
-    """接受一张 224 × 224 灰度图，或者一张含 12 个视角的样例图。"""
+    """接受一张 224 × 224 灰度图，或者一张含 24 个视角的样例图。"""
     image = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_GRAYSCALE)
     if image is None:
         raise ValueError("Cannot decode this image")

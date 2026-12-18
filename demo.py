@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from model import all_triples, load_head
-from prepare import ARCHIVE, CLASSES, ROOT, VIEWS, check_archive, load_views
+from prepare import ARCHIVE, CLASSES, REFERENCE, ROOT, VIEWS, check_archive, load_views
 from render import read_off, render
 from sample import load_pack, sample_rows
 
@@ -30,7 +30,9 @@ def object_graphics(archive, row):
     else:
         views = render(raw)
     pngs = [b64(cv2.imencode(".png", img)[1]) for img in views]
-    return dict(mesh=b64(points), png=pngs)
+    shifted = render(raw, range(15, 360, 30))
+    extra = [b64(cv2.imencode(".png", img)[1]) for img in shifted]
+    return dict(mesh=b64(points), png=pngs, shifted=extra)
 
 
 @torch.no_grad()
@@ -50,7 +52,7 @@ def predictions(heads, features):
     return result
 
 
-def build(name="v1"):
+def build(name=REFERENCE):
     check_archive()
     folder = ROOT / "runs" / name
     torch.set_num_threads(2)
@@ -61,14 +63,16 @@ def build(name="v1"):
         for i, row in enumerate(sample_rows()):
             entry = object_graphics(archive, row)
             entry.update(row)
-            entry["pred"] = predictions(heads, features[i])
+            entry["pred"] = predictions(heads, features[i, ::2])
+            entry["shiftedPred"] = predictions(heads, features[i, 1::2])
             examples.append(entry)
-    plots = {name: b64((folder / "figures" / (name + ".png")).read_bytes())
-             for name in ["loss", "angles", "counts", "confusion"]}
+    plots = {key: b64((folder / "figures" / (key + ".png")).read_bytes())
+             for key in ["loss", "angles", "counts", "confusion", "rotation"]}
     results = json.loads((folder / "summary.json").read_text())
-    data = dict(objects=examples, results=results, plots=plots)
+    rotation = json.loads((folder / "rotation.json").read_text())
+    data = dict(objects=examples, results=results, rotation=rotation, plots=plots, run=name)
     template = (ROOT / "demo_template.html").read_text(encoding="utf-8")
-    output = ROOT / "demo_data" / "ViewFusion.html"
+    output = ROOT / "demo_data" / f"ViewFusion_{name}.html"
     output.parent.mkdir(exist_ok=True)
     output.write_text(template.replace("/*DATA*/null", json.dumps(data, separators=(",", ":"))),
                       encoding="utf-8")
@@ -77,5 +81,5 @@ def build(name="v1"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="v1")
+    parser.add_argument("--name", default=REFERENCE)
     build(parser.parse_args().name)

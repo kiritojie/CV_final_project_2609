@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import torch
@@ -17,6 +18,13 @@ def check_runs(name):
     config = json.loads((folder / "config.json").read_text())
     with (folder / "history.csv").open() as f:
         rows = list(csv.DictReader(f))
+    for row in rows:
+        loss = float(row["train_loss"])
+        correct, total = int(row["correct"]), int(row["total"])
+        if not math.isfinite(loss) or loss < 0:
+            raise ValueError(f"Invalid loss in {row['run']}")
+        if not 0 <= correct <= total or total == 0 or correct / total != float(row["val_accuracy"]):
+            raise ValueError(f"Invalid validation counts in {row['run']}")
     index = []
     epochs = list(range(1, config["epochs"] + 1))
     for method in config["models"]:
@@ -41,13 +49,20 @@ def check_runs(name):
 
     if len(rows) != len(index) * len(epochs):
         raise ValueError("Unexpected rows in the training log")
+    if "run_ids" in config and config["run_ids"] != [r["run"] for r in index]:
+        raise ValueError("Run names do not match the saved configuration")
+    if (ROOT / "configs" / (name + ".csv")).is_file():
+        with (ROOT / "configs" / (name + ".csv")).open() as f:
+            saved = list(csv.DictReader(f))
+        if saved != [{key: str(value) for key, value in row.items()} for row in index]:
+            raise ValueError("Checkpoint hash or settings differ from the recorded run index")
     print(f"Matched {len(index)} checkpoints with {len(rows)} training records.")
     return index
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="v1")
+    parser.add_argument("--name", default="v2")
     parser.add_argument("--output", type=Path, help="Save the run index as a new CSV")
     args = parser.parse_args()
     results = check_runs(args.name)

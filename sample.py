@@ -11,10 +11,12 @@ import torch
 
 from features import encode, load_encoder, load_features
 from model import load_head
-from prepare import ARCHIVE, CLASSES, REFERENCE, ROOT, check_archive, load_views
+from prepare import ARCHIVE, CACHE, CLASSES, REFERENCE, ROOT, check_archive, load_views
 from render import SIZE, render
 
 SAMPLES = ROOT / "samples"
+PACK = SAMPLES / "features24.pt"
+SAMPLE_ANGLES = range(0, 360, 15)
 SETTINGS = [
     ("max1", [0]),
     ("max3", [0, 1, 2]),
@@ -30,8 +32,8 @@ def sample_rows():
 
 
 def write_sheet(path, images):
-    # 每行放 4 张原尺寸图片，先从左到右，再从上到下，每次加 30°。
-    rows = [np.hstack(images[i:i+4]) for i in (0, 4, 8)]
+    # 样例把原始与偏转后的视角交错排放。4 行 6 列，每次加 15°。
+    rows = [np.hstack(images[i:i+6]) for i in (0, 6, 12, 18)]
     ok, png = cv2.imencode(".png", np.vstack(rows))
     if not ok:
         raise OSError(f"Cannot save {path.name}")
@@ -40,27 +42,41 @@ def write_sheet(path, images):
 
 def read_sheet(path):
     sheet = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_GRAYSCALE)
-    if sheet is None or sheet.shape != (3*SIZE, 4*SIZE):
-        raise ValueError(f"Expected a 4 by 3 sheet of {SIZE}-pixel views in {path.name}")
+    if sheet is None or sheet.shape != (4*SIZE, 6*SIZE):
+        raise ValueError(f"Expected a 6 by 4 sheet of {SIZE}-pixel views in {path.name}")
     images = []
-    for row in np.vsplit(sheet, 3):
-        images.extend(np.hsplit(row, 4))
+    for row in np.vsplit(sheet, 4):
+        images.extend(np.hsplit(row, 6))
     return np.stack(images)
 
 
 def save_pack():
     data = load_features()
+    shifted = torch.load(CACHE / "shift_15.pt", map_location="cpu", weights_only=True)
+    if (shifted["split_sha256"] != data["split_sha256"] or shifted["encoder"] != data["encoder"]):
+        raise ValueError("Run rotation.py again with the current feature cache.")
     folder = SAMPLES / "images"
     folder.mkdir(exist_ok=True)
     ids, features = [], []
-    for row in sample_rows():
-        i = data["ids"].index(row["id"])
-        if data["split"][i] != "test" or CLASSES[data["labels"][i]] != row["label"]:
-            raise ValueError("Check sample ID and ground truth")
-        ids.append(row["id"])
-        features.append(data["features"][i])
-        write_sheet(folder / (row["id"] + ".png"), load_views(row["id"]))
-    torch.save({"ids": ids, "features": torch.stack(features)}, SAMPLES / "features.pt")
+    with ZipFile(ARCHIVE) as archive:
+        for row in sample_rows():
+            sample_id = row["id"]
+            i = data["ids"].index(sample_id)
+            j = shifted["ids"].index(sample_id)
+            if data["split"][i] != "test" or CLASSES[data["labels"][i]] != row["label"]:
+                raise ValueError("Check sample ID and ground truth")
+            ids.append(sample_id)
+            # 偶数位置来自训练用的相机角度。奇数位置来自新的测试角度。
+            x = torch.empty(24, 512)
+            x[::2] = data["features"][i]
+            x[1::2] = shifted["features"][j]
+            features.append(x)
+            images = np.empty((24, SIZE, SIZE), dtype=np.uint8)
+            images[::2] = load_views(sample_id)
+            raw = archive.read(f"ModelNet10/{row['label']}/test/{sample_id}.off")
+            images[1::2] = render(raw, range(15, 360, 30))
+            write_sheet(folder / (sample_id + ".png"), images)
+    torch.save({"ids": ids, "features": torch.stack(features)}, PACK)
 
 
 def from_images():
@@ -81,28 +97,27 @@ def from_cad():
     with ZipFile(ARCHIVE) as archive:
         for row in sample_rows():
             path = f"ModelNet10/{row['label']}/test/{row['id']}.off"
-            images = render(archive.read(path))
+            images = render(archive.read(path), SAMPLE_ANGLES)
             write_sheet(folder / (row["id"] + ".png"), images)
             features.append(encode(encoder, images))
     return torch.stack(features)
 
 
 def load_pack():
-    if not (SAMPLES / "features.pt").exists():
-        print("Building held-out features from the official ModelNet10 meshes...")
-        features = from_cad()
-        torch.save({"ids": [r["id"] for r in sample_rows()], "features": features},
-                   SAMPLES / "features.pt")
-    data = torch.load(SAMPLES / "features.pt", map_location="cpu", weights_only=True)
+    if not PACK.exists():
+        have_images = all((SAMPLES / "images" / (r["id"] + ".png")).exists() for r in sample_rows())
+        features = from_images() if have_images else from_cad()
+        torch.save({"ids": [r["id"] for r in sample_rows()], "features": features}, PACK)
+    data = torch.load(PACK, map_location="cpu", weights_only=True)
     if data["ids"] != [r["id"] for r in sample_rows()]:
         raise ValueError("Sample order differs from the saved pack")
-    if data["features"].shape != (len(data["ids"]), 12, 512):
-        raise ValueError("Expected 12 feature vectors per sample")
+    if data["features"].shape != (len(data["ids"]), 24, 512):
+        raise ValueError("Expected 24 feature vectors per sample")
     return data["features"]
 
 
 @torch.no_grad()
-def predict(folder, x):
+def predict_grid(folder, x, offset):
     rows = []
     samples = sample_rows()
     for method, indices in SETTINGS:
@@ -110,13 +125,19 @@ def predict(folder, x):
         head = load_head(folder / (run + ".pt"))
         scores = head(x[:, indices])
         probs = torch.softmax(scores, dim=1)
-        angles = " ".join(str(30*i) for i in indices)
+        angles = " ".join(str(30*i + offset) for i in indices)
         for i, sample in enumerate(samples):
             label = int(probs[i].argmax())
             rows.append(dict(id=sample["id"], truth=sample["label"], run=run,
                              degrees=angles, prediction=CLASSES[label],
                              probability=f"{probs[i, label].item():.6f}"))
     return rows
+
+
+def predict(folder, features):
+    original = predict_grid(folder, features[:, ::2], 0)
+    shifted = predict_grid(folder, features[:, 1::2], 15)
+    return original + shifted
 
 
 def write_predictions(path, rows):

@@ -21,6 +21,12 @@ Create a local `submission/` directory when the results are ready. Copy in only 
 | Small test pack | Typically 5–10 held-out images with labels and saved predictions suffice. If redistribution is restricted, provide the exact IDs and retrieval instructions. The small pack is for verification. Compute report metrics on the declared evaluation split. |
 | Instructor README | Give versioned dependencies, data and weight locations, exact reproduction commands, and a named example with its expected prediction. Credit sources and describe AI assistance, personal work and verification. |
 
+## Avoid mixing versions
+
+The v1 and v2 heads share short names such as `max3_s17`. Use the run directory and the corresponding index in `configs/` together. The reference split and sample pack are `cache/v2/split.csv` and `samples/features24.pt`. Preserve all 24 views per sheet in 15° order. The sample CSV contains 100 rows from ten objects. The demonstration is optional and includes mesh data, so keep it local.
+
+For a new run, use the same run name for training, evaluation, the two follow-up scripts, the sample CSV, figures and index. Check that all values in the English report match that run. Preserve the development record and describe precisely which decisions, edits and training steps you completed personally. Keep the AI-assisted reference report separate from your own report.
+
 ## Build and test the ZIP
 
 From the repository root, run the following command with Python 3.12. It uses only the standard library.
@@ -29,7 +35,7 @@ From the repository root, run the following command with Python 3.12. It uses on
 py -3.12 tools/package_submission.py
 ```
 
-While working on the draft, use `py -3.12 tools/package_submission.py --review` to save `dist/ViewFusion_v1_review.zip` separately. After personal training, replace the draft, logs, run settings, sample outputs, figures and contribution statement with your actual evidence before building the hand-in.
+While working on the draft, use `py -3.12 tools/package_submission.py --review` to save `dist/ViewFusion_v2_review.zip` separately. After personal training, replace the draft, logs, run settings, sample outputs, figures and contribution statement with your actual evidence before building the hand-in.
 
 The helper prints the file list, generates a fresh `SHA256SUMS.txt` inside the ZIP, checks the archive and enforces a conservative limit of 50,000,000 bytes. The checksum list covers every file other than itself. The helper leaves the input folder untouched. By default a successful build replaces the local `dist/CS460_Final_Project.zip`. Both folders are ignored by Git. If the archive exceeds the limit, move large checkpoints or samples to an accessible download and update the instructor README before rebuilding.
 

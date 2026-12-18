@@ -1,37 +1,37 @@
-# ViewFusion
+# ViewFusion · Where should three cameras look?
 
-> **Correction to v1.** An input audit found that test object `table_0397` and training object `table_0194` have identical images after a 180° rotation of the camera sequence. The original fixed-order check missed this pair. The results below are historical. The [revised protocol](PROTOCOL.md) specifies a stricter grouping rule and a rotation experiment before retraining.
+With three views of an object, should a classifier see three nearby angles or three evenly spaced angles? On **908 ModelNet10 test objects**, moving the cameras from 30° to 120° apart improved accuracy from **89.59% to 90.98%**. Both layouts used the same trained weights and gave each starting direction equal coverage.
 
-**Where should three cameras look?** On 908 held-out ModelNet10 objects, spacing three cameras by 120° reached **90.27%** accuracy. Three neighboring views at 30° intervals reached **89.02%** with exactly the same classifiers. The paired difference was **+1.25 percentage points** (95% object-bootstrap interval +0.74 to +1.78).
+[Study plan and changes](PROTOCOL.md) · [中文代码导读与练习](LEARN.md) · [Training log](runs/v2/history.csv) · [Run index](configs/v2.csv) · [Hand-in checklist](SUBMISSION.md)
 
-This is a CS460 development prototype. The [study plan](PROTOCOL.md) records the protocol, background and data audit. See [the learning guide in Chinese](LEARN.md) for the code walkthrough and [the submission checklist](SUBMISSION.md) for preparing a separate instructor copy.
+> **Use v2 for all results.** In v1, `table_0194` and `table_0397` were in different splits. Rotating the sequence by 180° made all twelve images identical. The revised split screens rotations, reflections and near matches before training. The v1 files remain for audit. The new camera experiments reuse the same test objects and are exploratory.
 
-![All 220 triples, with a per-class breakdown of uniform minus adjacent recall](runs/v1/figures/angles.png)
+![The comparison on the original and shifted grids with paired intervals](runs/v2/figures/rotation.png)
 
-Each point is a three-camera layout, averaged over three runs. The ring identifies the validation choice. For the primary comparison, average over all starts within each layout and over seeds within each object. Both policies use every angle equally. The 10 examples in the explorer are illustrative cases selected after evaluation. All reported accuracy and macro-F1 values here use the full test split.
+## What changed when the cameras moved?
 
-## Results
+One grayscale image is the baseline. For three images, a frozen ResNet-18 produces three 512-dimensional vectors. Max pooling keeps the largest value in each position. A linear layer predicts one of ten categories. For the main comparison, only the angles change. No vote across camera starts is used to make a prediction.
 
-| Policy | Accuracy (%) | Macro-F1 (%) |
+| Original 30° grid | Accuracy (%) | Macro-F1 (%) |
 | --- | ---: | ---: |
-| One view, averaged over starting angles | 84.46 | 83.88 |
-| Three adjacent, max | 89.02 | 88.76 |
-| Three sampled uniformly without replacement, max | 89.80 | 89.55 |
-| Three evenly spaced, max | 90.27 | 90.04 |
-| Three evenly spaced, mean | 90.74 | 90.54 |
-| Three evenly spaced, attention | 90.77 | 90.58 |
-| Fixed triple chosen on validation, max | 91.48 | 91.18 |
-| Twelve, max | 90.86 | 90.54 |
+| One view | 85.32 | 84.85 |
+| Three adjacent views, max | 89.59 | 89.35 |
+| Three random views, max, exact mean over 220 triples | 90.37 | 90.14 |
+| Three evenly spaced views, max | **90.98** | **90.77** |
+| Three evenly spaced views, mean | 91.07 | 90.89 |
+| Three evenly spaced views, attention | 91.55 | 91.42 |
+| Twelve views, max | 91.45 | 91.18 |
 
-The fixed triple (60°, 240°, 270°) uses the common orientation of ModelNet10 and may not transfer to objects facing arbitrary directions. Attention and mean pooling were close. When one view was blurred, the attention model assigned it 11.83% weight on average, down from 33.33%, and accuracy fell to 88.70%.
+- **Primary estimate.** For each object, average correctness over camera starts and seeds 17, 42 and 73. Subtract adjacent from evenly spaced. The mean difference is **+1.39 percentage points**. The paired 95% bootstrap interval is **+0.86 to +1.93**, resampling 882 silhouette groups together with all their members. The difference was positive on 166 objects, negative on 69 and zero on 673. The interval holds the trained models fixed.
+- **Does a single layout transfer?** The validation choice (60°, 90°, 240°) scored 91.04% on test at that orientation and 90.10% averaged over rotations. Wider spacing helped desks most, while tables and night stands had a small decrease in recall.
+- **New views of the same objects.** Re-rendering each camera 15° farther around the object gave 88.71% adjacent and 91.02% evenly spaced. The gain increased by 0.92 points. This result mainly reflects lower accuracy for adjacent views. It gives no evidence about new categories or real photographs.
+- **Why did four views dip?** Holding the four-view heads fixed, rotating a camera square from 0° to 45° changed accuracy from 82.34% to 92.51%. These are two orientations from an exploratory check. The experiment cannot establish that adding one camera hurts.
 
-![Accuracy by view count and a follow-up that changes only the rotation of the square](runs/v1/figures/counts.png)
+![All 220 camera triples and class changes](runs/v2/figures/angles.png)
 
-**Exploratory follow-up.** Four evenly spaced views averaged 88.17%. Rotating a fixed four-view model's camera square by 30° changed accuracy from 81.64% to 91.70%. Replacing the square with offsets (0°, 60°, 120°, 240°), averaged over rotations, reached 90.43%. This comparison was added after seeing the four-view dip. It cannot isolate why the layout matters.
+## Run it on Windows
 
-## Windows setup
-
-Use 64-bit Python 3.12 from this directory. Create an environment, then choose one of the two installations below.
+Use PowerShell in the project folder. The reference machine used Python 3.12.4 on Windows x64. If the virtual environment already exists, set `$py` and go straight to the checks.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -39,73 +39,77 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install --upgrade pip
 ```
 
-**CPU setup for checking predictions and figures.** This also works without an NVIDIA GPU.
+For **CPU** replay, install these versions.
 
 ```powershell
 & $py -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1 torchvision==0.29.1
 & $py -m pip install numpy==2.5.5 opencv-python==5.1.0.95 numba==0.68.1 matplotlib==3.11.2 scikit-learn==1.10.0
-& $py -m pip check
-& $py test_viewfusion.py
 ```
 
-**CUDA setup for the original training environment.** The v1 runs used an RTX 4060 Laptop GPU with a CUDA 13.0 compatible driver. The optional `check_env.py` requires CUDA. See the [PyTorch version table](https://pytorch.org/get-started/previous-versions/) for alternative builds.
+For the **CUDA** environment used for training on an RTX 4060 Laptop GPU, use `& $py -m pip install -r requirements-windows.txt` in a clean environment with a CUDA 13.0 compatible driver. Use `check_env.py` only for a GPU check.
+
+### Check the results without downloading data
 
 ```powershell
-& $py -m pip install -r requirements-windows.txt
 & $py -m pip check
 & $py test_viewfusion.py
+& $py tools/check_runs.py
+& $py tools/check_results.py
+& $py plot.py --loss-only --output output/curve_check
+& $py plot.py --output output/figures
 ```
 
-## Verify the saved runs
+The run check matches 24 checkpoints with 840 rows of [unmodified loss and validation data](runs/v2/history.csv). The result check recomputes the camera comparisons and intervals from saved class predictions. It also checks split membership when `cache/v2/split.csv` is present. The first plot command recreates `output/curve_check/loss.png` for `max1_s17` and `max3_s17`. Add `--seed 42` to inspect a different run.
 
-A fresh GitHub checkout includes the trainable heads and logs. Original CAD objects and their images stay out of Git. On the first run without `samples/features.pt`, the sample code retrieves the [official ModelNet10 ZIP](https://3dvision.princeton.edu/projects/2014/3DShapeNets/ModelNet10.zip) (473 MB) and [ResNet-18 weights](https://download.pytorch.org/models/resnet18-f37072fd.pth) (47 MB). The local instructor package includes the held-out feature inputs for offline checking. Use the same PowerShell session as above.
+### Predict a named example
 
-If a download is interrupted, run `& $py tools/download_data.py` to fetch both files in resumable blocks and verify their SHA-256 digests. They belong at `data/ModelNet10.zip` and `data/torch/hub/checkpoints/resnet18-f37072fd.pth`.
+A public checkout has the exact [test IDs and labels](samples/ids.csv). To obtain input images locally, run the download and replay commands below. The resumable downloader verifies the [official ModelNet10 archive](https://3dvision.princeton.edu/projects/2014/3DShapeNets/ModelNet10.zip) (473 MB) at `data/ModelNet10.zip` and the [encoder weights](https://download.pytorch.org/models/resnet18-f37072fd.pth) (47 MB) at `data/torch/hub/checkpoints/resnet18-f37072fd.pth`. Keep the archive zipped.
 
 ```powershell
+& $py tools/download_data.py
+& $py sample.py
 & $py main.py
 & $py main.py --id desk_0205 --angles 0 30 60
-& $py sample.py
-& $py tools/check_runs.py
-& $py plot.py --loss-only --output output/curve_check
-```
-
-For `desk_0205` the truth is desk. With `max3_s17`, the default 0°, 120°, 240° layout predicts desk. Switching to 0°, 30°, 60° yields night_stand. The replay checks 50 labels against [saved predictions](runs/v1/sample_predictions.csv). The plot command reads the [unaltered CSV](runs/v1/history.csv) and generates `output/curve_check/loss.png`. To start from the mesh again, use `sample.py --from-cad`.
-
-```powershell
+& $py main.py --image samples/images/desk_0205.png --angles 15 135 255
+& $py sample.py --from-images
+& $py sample.py --from-cad
 & $py demo.py
 ```
 
-Open `demo_data/ViewFusion.html` in Edge or Chrome. Building the file needs the original CAD archive. Once built, the page is self-contained. Dragging the preview rotates the mesh. Changing the three marked cameras looks up predictions computed by the saved heads for all 220 triples for that object.
+On a fresh checkout `sample.py` renders the ten named objects and caches their features. It verifies 100 labels and scores against [sample_predictions.csv](runs/v2/sample_predictions.csv), allowing 0.0001 absolute score error. `--from-images` uses the PNG sheets and `--from-cad` renders them again. Each sheet has four rows of six grayscale images, starting at 0° and stepping by 15°. A single 224 × 224 input to `main.py --image` uses `max1_s17`.
 
-## Train and evaluate a new run
+For `desk_0205` the true class is desk. With `max3_s17.pt`, (0°, 120°, 240°) gives **desk 77.3%**. Switching to (0°, 30°, 60°) gives **night_stand 68.5%**. Turning the evenly spaced cameras by 15° gives **night_stand 58.3%**. These are top softmax scores.
 
-The scripts use paths relative to their own directory. Use a fresh run name. For a short training exercise after feature extraction, run `train.py --quick --name practice` instead of the full comparison.
+Open `demo_data/ViewFusion_v2.html` locally. Choose a sample, change a camera or turn all three by 15°. The page contains precomputed predictions for 220 triples on each of two angle grids per object. Dragging the mesh changes the preview only. The original ten examples were selected after v1 and retained in v2. The metrics above use all 908 objects.
+
+### Train a new run
+
+Run `tools/download_data.py` first. Each full run needs a new name. The scripts below use `repeat`.
 
 ```powershell
-& $py prepare.py --workers 8
+& $py prepare.py --workers 8 --fresh
 & $py features.py
 & $py train.py --name repeat
 & $py evaluate.py --name repeat
 & $py followup.py --name repeat
+& $py rotation.py --name repeat
 & $py sample.py --name repeat --make-pack --save
 & $py sample.py --name repeat
 & $py tools/check_runs.py --name repeat --output configs/repeat.csv
+& $py tools/check_results.py --name repeat
 & $py plot.py --name repeat
 & $py demo.py --name repeat
 ```
 
-The training script writes into a new folder, never replacing v1. Rebuild the local `cache/` in a new directory if the camera or rendering code changes. The 12 renderings stay together for each object. The split keeps all official test objects and excludes 141 training IDs with exact duplicate view stacks. This leaves 3,465 training and 385 validation objects. Split details appear in `cache/split.csv` after preparation.
-
-## Reproduction checks
-
-The v1 training and evaluation were repeated twice on the original Windows machine, once from saved features and once from fresh official downloads. All 42 files under `runs/v1/` matched byte for byte in both repeats. Rebuilding from the downloads also reproduced all 4,899 rendered image stacks, the split, both feature caches and the local demo. A separate PyTorch CPU installation recovered all 50 example labels from the original meshes and from the packaged features. The extracted review ZIP reproduced the four plots and the run index. Results on other machines can vary.
-
-For a short exercise after feature extraction, open [learn_step.py](learn_step.py) in PyCharm. It runs one CPU update on the first batch of `max3_s17`, prints a weight and its gradient, and leaves the saved checkpoints untouched.
+- [prepare.py](prepare.py) renders all 4,899 objects. [split_groups.py](split_groups.py) links pairs with combined foreground IoU ≥ 0.99 after alignment. All 460 training IDs in repeated groups are excluded, including 149 linked to test groups. This leaves 3,179 training and 352 validation objects. This conservative rule may exclude different shapes with similar silhouettes and may still miss other duplicates. Inspect `cache/v2/split.csv`, `pairs.csv` and `audit.json`.
+- [train.py](train.py) trains the heads for 35 epochs. For three views it checks all 220 triples on validation. It keeps the earliest checkpoint with the highest validation accuracy. See [experiment settings](experiment.json) and [run configuration with source hashes](runs/v2/config.json).
+- After feature extraction, `& $py learn_step.py` traces one update on CPU. `& $py train.py --quick --name practice` trains two short runs. `& $py practice.py --angles 0 60 120` compares three layouts on validation using the reference model. The complete evaluation commands require all eight model settings.
+- To change the renderer, use a fresh working copy with a new cache. Regenerate both feature grids and the sample pack before comparing the new run. Numerical results can vary across platforms.
 
 ## Evidence and credits
 
-- The [per-run configuration index](configs/v1.csv) ties each run ID to its settings, selected epoch, checkpoint and SHA-256. For example, `max3_s17` means max pooling over three views, seed 17. Its first validation maximum was epoch 34. The [original configuration](runs/v1/config.json) records the shared settings and hashes of the training files.
-- [Run settings and source hashes](runs/v1/config.json), [training log](runs/v1/history.csv), [test metrics](runs/v1/scores.csv), [paired estimates](runs/v1/summary.json), [all camera triples](runs/v1/angles.csv) and [four-camera follow-up](runs/v1/followup.csv).
-- [Princeton ModelNet](https://modelnet.cs.princeton.edu/download.html) provides the CAD models for academic research. [Su et al.](https://openaccess.thecvf.com/content_iccv_2015/papers/Su_Multi-View_Convolutional_Neural_ICCV_2015_paper.pdf) and CS460 Lecture 13 motivated view pooling. The frozen backbone uses [torchvision ResNet-18 ImageNet-1K V1](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html). The study plan lists the method sources.
-- OpenAI Codex assisted with planning, generated the prototype code, ran the v1 training and evaluation commands, and produced the figures, documentation and checks. The v1 runs are an AI-assisted reference for study and independent replication. No personal rerun or student-authored implementation is claimed here.
+[Per-run scores](runs/v2/scores.csv) · [All triples](runs/v2/angles.csv) · [Paired changes](runs/v2/per_object.csv) · [Rotation study](runs/v2/rotation.json) · [Four-view comparisons](runs/v2/followup.csv) · [Training curves](runs/v2/figures/loss.png) · [Confusion matrix](runs/v2/figures/confusion.png)
+
+[Princeton ModelNet](https://modelnet.cs.princeton.edu/download.html) supplies CAD data for academic research. The public repository omits the original CAD objects, rendered inputs and generated mesh viewer. [Su et al.](https://openaccess.thecvf.com/content_iccv_2015/papers/Su_Multi-View_Convolutional_Neural_ICCV_2015_paper.pdf) and CS460 Lecture 13 motivated pooling across views. The frozen encoder uses [torchvision ResNet-18 ImageNet-1K V1](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html).
+
+OpenAI Codex helped plan the study, generated the reference implementation, ran the experiments and prepared the checks, figures and documentation. This repository records AI-assisted development. Personal training, interpretation and any student modifications belong in the final course record.

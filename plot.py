@@ -2,11 +2,14 @@
 
 import argparse
 import csv
+import json
 from pathlib import Path
 
 import matplotlib as mpl
 import numpy as np
 from matplotlib import pyplot as plt
+
+from prepare import REFERENCE
 
 
 ROOT = Path(__file__).resolve().parent
@@ -33,12 +36,14 @@ def save(fig, path):
     print("Saved", path.name)
 
 
-def plot_loss(folder, out):
+def plot_loss(folder, out, seed=17):
     """Plot the two training runs exactly as logged, with no smoothing."""
     rows = read_csv(folder / "history.csv")
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.7), layout="constrained")
-    for method, color, style in [("max1_s17", ORANGE, "--"), ("max3_s17", BLUE, "-")]:
+    for method, color, style in [(f"max1_s{seed}", ORANGE, "--"), (f"max3_s{seed}", BLUE, "-")]:
         run = [r for r in rows if r["run"] == method]
+        if not run:
+            raise ValueError(f"No training history for {method}")
         epoch = [int(r["epoch"]) for r in run]
         loss = [float(r["train_loss"]) for r in run]
         val = [100 * float(r["val_accuracy"]) for r in run]
@@ -54,7 +59,7 @@ def plot_loss(folder, out):
     axes[0].set_ylim(bottom=0)
     axes[0].legend(frameon=False)
     axes[1].set_title("B   Validation accuracy (%)")
-    axes[1].set_ylim(top=97)
+    axes[1].set_ylim(top=min(100.5, max(97, axes[1].get_ylim()[1])))
     save(fig, out / "loss.png")
 
 
@@ -77,21 +82,60 @@ def plot_counts(folder, out):
     left.set_ylim(80, 94)
     left.grid(axis="y")
 
-    quartets = read_csv(folder / "quartets_test.csv")
-    angles = [0, 30, 60]
+    turns = read_csv(folder / "rotation.csv")
+    squares = {int(r["turn"]): 100*float(r["accuracy"]) for r in turns
+               if r["layout"] == "square" and int(r["turn"]) < 90}
+    angles = sorted(squares)
     for start in angles:
-        key = " ".join(str(start + 90*i) for i in range(4))
-        record = next(r for r in quartets if r["degrees"] == key)
-        value = 100 * float(record["accuracy"])
-        right.scatter(start, value, color=ORANGE if start == 0 else BLUE, s=40)
-        right.text(start, value + .65, f"{value:.2f}%", ha="center", fontsize=9)
-    right.set_title("B   Same four-view head, rotated square")
+        value = squares[start]
+        on_grid = start % 30 == 0
+        right.scatter(start, value, marker="o" if on_grid else "D",
+                      color=BLUE if on_grid else ORANGE, s=28)
+        right.text(start, value + .6, f"{value:.1f}", ha="center", fontsize=8)
+    right.set_title("B   Rotate the four-camera square")
     right.set_xticks(angles, [f"{i}°" for i in angles])
     right.set_xlabel("Starting azimuth of four cameras")
-    right.set_xlim(-16, 76)
-    right.set_ylim(80, 94)
+    right.set_xlim(-9, 84)
+    right.set_ylim(80, 95)
     right.grid(axis="y")
     save(fig, out / "counts.png")
+
+
+def plot_rotation(folder, out):
+    """每个点用固定的三个分类头。右图按轮廓组配对抽样。"""
+    rows = read_csv(folder / "rotation.csv")
+    results = json.loads((folder / "rotation.json").read_text())
+    fig, (left, right) = plt.subplots(1, 2, figsize=(7.4, 2.9), layout="constrained",
+                                     gridspec_kw={"width_ratios": [1.6, 1]})
+    for key, label, color, marker in [("adjacent", "Adjacent", ORANGE, "^"),
+                                       ("uniform", "Uniform", BLUE, "o"),
+                                       ("selected", "Validation layout", "#635378", "s")]:
+        points = [(int(r["turn"]), 100*float(r["accuracy"])) for r in rows if r["layout"] == key]
+        x, y = zip(*sorted(points))
+        left.plot(x, y, lw=1.1, color=color, marker=marker, ms=3, label=label)
+    left.set_title("A   Same spacing, different starts")
+    left.set_xlabel("Rotation of the camera rig")
+    left.set_ylabel("Test accuracy (%)")
+    ticks = list(range(0, 360, 60)) + [345]
+    left.set_xticks(ticks, [f"{d}°" for d in ticks])
+    left.set_ylim(80, 94)
+    left.set_xlim(-8, 353)
+    left.legend(loc="lower center", ncol=3, columnspacing=.8, fontsize=7, frameon=False)
+    left.grid(axis="y")
+
+    for i, key in enumerate(["0", "15"]):
+        point = 100 * results[key]["gain"]
+        lo, hi = [100*x for x in results[key]["interval"]]
+        right.errorbar(i, point, yerr=[[point-lo], [hi-point]], color=BLUE, capsize=5, fmt="o")
+        right.text(i + .11, point, f"+{point:.2f}", va="center", fontsize=9, color=INK)
+    right.set_title("B   Uniform minus adjacent")
+    right.set_ylabel("Gain (percentage points)")
+    right.set_xticks([0, 1], ["Original", "+15°"])
+    right.set_xlabel("Camera grid")
+    right.set_xlim(-.5, 1.8)
+    right.set_ylim(0, 3.5)
+    right.grid(axis="y")
+    save(fig, out / "rotation.png")
 
 
 def plot_angles(folder, out):
@@ -162,22 +206,24 @@ def plot_confusion(folder, out):
     save(fig, out / "confusion.png")
 
 
-def plot(name="v1", loss_only=False, output=None):
+def plot(name=REFERENCE, loss_only=False, output=None, seed=17):
     folder = ROOT / "runs" / name
     out = Path(output) if output else folder / "figures"
     out.mkdir(exist_ok=True, parents=True)
     with mpl.rc_context(STYLE):
-        plot_loss(folder, out)
+        plot_loss(folder, out, seed)
         if not loss_only:
             plot_counts(folder, out)
+            plot_rotation(folder, out)
             plot_angles(folder, out)
             plot_confusion(folder, out)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="v1")
+    parser.add_argument("--name", default=REFERENCE)
+    parser.add_argument("--seed", type=int, default=17, help="Seed shown on the loss curve")
     parser.add_argument("--loss-only", action="store_true")
     parser.add_argument("--output")
     args = parser.parse_args()
-    plot(args.name, args.loss_only, args.output)
+    plot(args.name, args.loss_only, args.output, args.seed)

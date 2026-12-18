@@ -8,9 +8,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from evaluate import paired_interval
+from main import angle_indices
 from model import ViewClassifier, adjacent_views, all_triples, load_head, predict_groups, spaced_views
+from practice import make_layouts
 from prepare import make_split, rotation_key
-from render import camera, draw_triangles
+from render import SIZE, camera, draw_triangles
+from rotation import rotations
+from sample import compare_rows, read_sheet, write_sheet
 from split_groups import best_overlap, make_groups, possible_matches
 from train import random_views, run_one
 
@@ -54,7 +59,7 @@ class ViewTests(unittest.TestCase):
             image = np.full((12, 10, 10), 255, dtype=np.uint8)
             image.reshape(12, -1)[:, :n] = 0
             images[key] = image
-        rows = [dict(id=k, areas=np.count_nonzero(a < 255, axis=(1, 2))) for k,a in images.items()]
+        rows = [dict(id=k, areas=np.count_nonzero(a < 255, axis=(1, 2))) for k, a in images.items()]
         pairs = make_groups(rows, images.get, 0.989)
         self.assertEqual(len(pairs), 2)
         self.assertEqual(rows[0]["group"], rows[2]["group"])
@@ -79,6 +84,52 @@ class ViewTests(unittest.TestCase):
             self.assertEqual(len(set(counts)), 1)
         for k in [1, 2, 3, 4, 6, 12]:
             self.assertEqual(sorted(i for row in spaced_views(k) for i in row), list(range(12)))
+
+    def test_camera_indices_and_full_rotations(self):
+        self.assertEqual(angle_indices([345, 0, 30]), [23, 0, 2])
+        for angles in [[0, 30], [0, 0, 30], [44, 90, 180], [0, 120, 360]]:
+            with self.assertRaises(ValueError):
+                angle_indices(angles)
+        for layout in [[0, 1, 2], [0, 4, 8], [0, 3, 6, 9]]:
+            groups = rotations(layout)
+            self.assertEqual(len(groups), 12)
+            for camera_id in range(12):
+                self.assertEqual(sum(camera_id in g for g in groups), len(layout))
+
+    def test_validation_exercise_uses_the_original_grid(self):
+        self.assertEqual(make_layouts([0, 30, 60])[-1], [11, 0, 1])
+        uniform = make_layouts([0, 120, 240])
+        for group in spaced_views(3):
+            self.assertEqual(sum(sorted(g) == list(group) for g in uniform), 3)
+        for angles in [[0, 0, 30], [15, 135, 255]]:
+            with self.assertRaises(ValueError):
+                make_layouts(angles)
+
+    def test_pack_preserves_pixels_and_order(self):
+        rng = np.random.default_rng(460)
+        views = rng.integers(0, 256, (24, SIZE, SIZE), dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "views.png"
+            write_sheet(file, views)
+            np.testing.assert_array_equal(read_sheet(file), views)
+
+    def test_changed_replay_values_are_detected(self):
+        row = dict(id="desk_0205", truth="desk", run="max3_s17", degrees="0 120 240",
+                   prediction="desk", probability="0.750000")
+        compare_rows([row], [dict(row, probability="0.750005")])
+        for field, value in [("probability", "0.76"), ("probability", "nan"),
+                             ("prediction", "table"), ("degrees", "0 30 60")]:
+            with self.assertRaises(ValueError):
+                compare_rows([row], [dict(row, **{field: value})])
+
+    def test_bootstrap_keeps_related_objects_together(self):
+        config = dict(bootstrap_seed=460, bootstrap_resamples=500)
+        # 两个同组物体一正一负。每次抽样都必须相互抵消。
+        interval, grouped = paired_interval([1, -1, 0], ["a", "a", "b"], config)
+        self.assertEqual(interval, [0, 0])
+        self.assertEqual(grouped["n"], 2)
+        _, grouped = paired_interval([1, 1, 0], ["a", "a", "b"], config)
+        self.assertEqual(grouped["effect"], 0.5)
 
     def test_sampling_and_pooling(self):
         x = torch.arange(12).view(1, 12, 1).repeat(10, 1, 1)

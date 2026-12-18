@@ -8,7 +8,9 @@ For the same classifier and the same budget of three images, does spacing the ca
 
 ## Data and representation
 
-Use [Princeton ModelNet10](https://modelnet.cs.princeton.edu/download.html), a collection of orientation-aligned CAD models in ten categories. The input is rendered imagery and the target is the object category. Preserve all 908 official test objects. Group inputs before splitting or training. Treat a pixel below 255 as foreground. Compare the twelve full-resolution foreground masks under all cyclic shifts of their camera order. Equal sequences share a group, regardless of the assigned class. Exclude all training members of repeated groups, even when the other members are also on the training side. This conservative rule can exclude distinct shapes with identical silhouettes. It cannot rule out all near duplicates.
+Use [Princeton ModelNet10](https://modelnet.cs.princeton.edu/download.html), a collection of orientation-aligned CAD models in ten categories. The input is rendered imagery and the target is the object category. Preserve all 908 official test objects. Group inputs before splitting or training. Treat a pixel below 255 as foreground. Compare the twelve full-resolution masks under all cyclic camera shifts and their reflections. A reflection reverses both the order of the views and the columns in each image. For each alignment, divide the total number of foreground pixels in the intersections by the total in the unions.
+
+Link pairs with a maximum intersection over union (IoU) of at least 0.99. This permits at most one disagreement per hundred pixels in the combined foreground. Merge linked pairs transitively, then exclude every official training ID in a repeated group, including those shared only within training. This conservative screen can remove distinct objects with similar outlines and can miss other near duplicates. No training member shares a retained group with validation or test.
 
 The grouping uses test geometry solely to prevent overlaps. No test labels, errors or classifier scores enter the group key. Split the remaining official training objects within class, with 10% rounded to the nearest object for validation and seed 460. All views of an object stay together.
 
@@ -31,7 +33,9 @@ Report accuracy and macro-F1. For each seed and policy, form one confusion matri
 
 ## Why the split changed
 
-The v1 filter hashed the images in a fixed order. It removed 141 training IDs but missed `table_0194` and `table_0397`. Moving the first six images of one object to the end gives twelve pixel-identical views of the other object. Allowing rotations with exact grayscale matching would exclude 148 training IDs. Matching foreground masks under rotation marks 306 training IDs, including 82 in groups that also contain a test object. The official test IDs form 900 mask groups. Matching silhouettes is a screening rule, not proof that each such pair came from a single CAD file.
+The v1 filter hashed the images in a fixed order. It removed 141 training IDs but missed `table_0194` and `table_0397`. Moving the first six images of one object to the end gives twelve pixel-identical views of the other object. Allowing rotations with exact grayscale matching would exclude 148 training IDs. Matching exact foreground masks under rotation would exclude 306.
+
+Before retraining, a geometry check found that the 12 masks of `monitor_0517` and `monitor_0264` differ at just one pixel. The same holds for `toilet_0358` and `toilet_0177`. This invalidated the proposed exact-mask rule. Testing thresholds on masks alone, including reflection, would remove 414 training IDs at 99.9%, 444 at 99.5% and 460 at 99%. The last threshold is the conservative choice for this study. Freeze it before fitting v2. Keep the full official test split in every comparison.
 
 ## Additional checks motivated by v1
 

@@ -3,15 +3,16 @@
 import argparse
 import csv
 import json
+from datetime import datetime
 from hashlib import sha256
 from time import perf_counter
 
 import torch
 from torch import nn
 
-from features import get_split
+from features import get_split, load_features
 from model import ViewClassifier, all_triples, predict_groups, spaced_views
-from prepare import CACHE, ROOT
+from prepare import ROOT
 
 
 def random_views(x, count, rng):
@@ -29,8 +30,10 @@ def train_epoch(model, x, y, count, optimizer, batch_size, rng):
     order = torch.randperm(len(x), generator=rng).to(x.device)
     views = random_views(x, count, rng)
     for indices in order.split(batch_size):
+        # 每次取一批物体。scores 的每一行有 10 个类别分数。
         scores = model(views[indices])
         loss = criterion(scores, y[indices])
+        # 清掉上一批的梯度，再计算这一批的梯度，最后更新参数。
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
@@ -71,21 +74,31 @@ def run_one(method, seed, config, train, val, folder, writer):
           f"{perf_counter()-start:.1f}s", flush=True)
 
 
-def train_all(name="v1", quick=False):
+def train_all(name=None, quick=False):
     config = json.loads((ROOT / "experiment.json").read_text())
     if quick:
         config.update(seeds=[17], models=["max1", "max3"], epochs=3)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    data = torch.load(CACHE / "features.pt", weights_only=True)
+    data = load_features()
+    for field in ["split_seed", "silhouette_iou"]:
+        if config[field] != data[field]:
+            raise ValueError(f"{field} changed. Run prepare.py and features.py again.")
     train = get_split(data, "train", device)
     val = get_split(data, "val", device)
     print(f"Train {len(train[1])}, validation {len(val[1])}, device {device}")
+    if not name:
+        name = datetime.now().strftime("run_%Y%m%d_%H%M%S")
     folder = ROOT / "runs" / name
+    if folder.exists():
+        raise FileExistsError(f"Run {name} already exists. Choose a new --name.")
     folder.mkdir(parents=True, exist_ok=False)
+    print("Saving to", name, flush=True)
     config["device"] = device
-    config["split_sha256"] = sha256((CACHE / "split.csv").read_bytes()).hexdigest()
+    config["split_sha256"] = data["split_sha256"]
+    config["run_ids"] = [f"{method}_s{seed}" for method in config["models"] for seed in config["seeds"]]
     config["training_code"] = {p: sha256((ROOT / p).read_text(encoding="utf-8").encode()).hexdigest()
-                               for p in ["prepare.py", "render.py", "features.py", "model.py", "train.py"]}
+                               for p in ["prepare.py", "split_groups.py", "render.py", "features.py",
+                                         "model.py", "train.py"]}
     (folder / "config.json").write_text(json.dumps(config, indent=2))
     with (folder / "history.csv").open("x", newline="", buffering=1) as log:
         writer = csv.writer(log)
@@ -97,7 +110,7 @@ def train_all(name="v1", quick=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="v1", help="New folder inside runs/")
+    parser.add_argument("--name", help="New folder inside runs/ (default uses the current time)")
     parser.add_argument("--quick", action="store_true", help="Two short practice runs")
     args = parser.parse_args()
     train_all(args.name, args.quick)

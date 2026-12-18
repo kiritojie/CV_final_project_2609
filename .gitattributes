@@ -12,4 +12,6 @@
 *.npz binary
 runs/v1/*.csv -text
 runs/v1/*.json -text
+runs/v2/*.csv -text
+runs/v2/*.json -text
 samples/ids.csv text eol=lf

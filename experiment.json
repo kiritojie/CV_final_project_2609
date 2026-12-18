@@ -19,9 +19,13 @@
   "learning_rate": 0.001,
   "weight_decay": 0.01,
   "split_seed": 460,
+  "split_rule": "Exclude all training members of linked silhouette groups, allowing camera shifts and reflection.",
+  "silhouette_iou": 0.99,
   "features": "ResNet18 IMAGENET1K_V1, frozen",
   "selection": "Highest validation accuracy, earliest tie. All 220 triples for k=3, unique equally spaced starts otherwise.",
   "primary": "max3 uniformly spaced minus adjacent, mean over starts and seeds within object",
   "bootstrap_resamples": 5000,
-  "bootstrap_seed": 460
+  "bootstrap_seed": 460,
+  "bootstrap_unit": "silhouette group, preserving all member objects",
+  "extra_azimuth_degrees": 15
 }

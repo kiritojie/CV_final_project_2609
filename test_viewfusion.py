@@ -9,8 +9,9 @@ import numpy as np
 import torch
 
 from model import ViewClassifier, adjacent_views, all_triples, load_head, predict_groups, spaced_views
-from prepare import make_split
+from prepare import make_split, rotation_key
 from render import camera, draw_triangles
+from split_groups import best_overlap, make_groups, possible_matches
 from train import random_views, run_one
 
 
@@ -31,10 +32,43 @@ class ViewTests(unittest.TestCase):
         np.testing.assert_array_equal(pixels, draw_triangles(points, faces[::-1].copy(), 8))
 
     def test_split_keeps_test_and_removes_conflicts(self):
-        rows = [dict(label="desk", split=split, views_sha256=h)
+        rows = [dict(label="desk", split=split, group=h)
                 for split, h in [("test", "a"), ("train", "a"), ("train", "b"), ("train", "b")]]
         make_split(rows)
         self.assertEqual([r["split"] for r in rows], ["test", "excluded", "excluded", "excluded"])
+
+    def test_rotation_and_reflection(self):
+        rng = np.random.default_rng(460)
+        a = rng.random((12, 24, 24)) < 0.4
+        b = np.roll(a, 6, axis=0)
+        self.assertEqual(rotation_key(a), rotation_key(b))
+        self.assertEqual(best_overlap(a, b), (1.0, 6, False))
+        self.assertEqual(best_overlap(a, b[::-1, :, ::-1]), (1.0, 6, True))
+        b[0, 0, 0] = ~b[0, 0, 0]
+        self.assertNotEqual(rotation_key(a), rotation_key(b))
+        self.assertGreater(best_overlap(a, b)[0], 0.99)
+
+    def test_groups_join_indirect_matches(self):
+        images = {}
+        for key, n in enumerate([100, 99, 98, 40]):
+            image = np.full((12, 10, 10), 255, dtype=np.uint8)
+            image.reshape(12, -1)[:, :n] = 0
+            images[key] = image
+        rows = [dict(id=k, areas=np.count_nonzero(a < 255, axis=(1, 2))) for k,a in images.items()]
+        pairs = make_groups(rows, images.get, 0.989)
+        self.assertEqual(len(pairs), 2)
+        self.assertEqual(rows[0]["group"], rows[2]["group"])
+        self.assertNotEqual(rows[0]["group"], rows[3]["group"])
+
+    def test_area_filter_never_discards_a_match(self):
+        rng = np.random.default_rng(460)
+        views = rng.random((14, 12, 5, 5)) < 0.5
+        areas = np.sort(views.sum(axis=(2, 3)), axis=1)
+        for i in range(len(views)):
+            candidates = possible_matches(areas, i, 0.35)
+            for j in range(i):
+                if best_overlap(views[i], views[j])[0] >= 0.35:
+                    self.assertIn(j, candidates)
 
     def test_view_sets(self):
         self.assertEqual(len(set(all_triples())), 220)

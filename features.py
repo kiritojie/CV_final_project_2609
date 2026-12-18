@@ -1,5 +1,6 @@
 """Run the frozen ResNet once per image. Keep all views of one object together."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 
@@ -9,7 +10,7 @@ import torch
 from torch import nn
 from torchvision.models import resnet18, ResNet18_Weights
 
-from prepare import CACHE, CLASSES, ROOT, load_views, read_split
+from prepare import CACHE, CLASSES, ROOT, load_views, read_split, split_digest
 
 
 def load_encoder(device):
@@ -40,6 +41,9 @@ def read_images(sample_id, blur):
 
 
 def extract(blur=False):
+    audit = json.loads((CACHE / "audit.json").read_text())
+    if split_digest() != audit["split_sha256"]:
+        raise ValueError("The split changed. Run prepare.py before extracting features.")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net = load_encoder(device)
     rows = [r for r in read_split() if r["split"] != "excluded"]
@@ -59,6 +63,9 @@ def extract(blur=False):
                 print(f"{device}  {i}/{len(rows)} objects  {perf_counter() - start:.1f}s", flush=True)
     data = {
         "ids": ids,
+        "split_sha256": audit["split_sha256"],
+        "split_seed": audit["split_seed"],
+        "silhouette_iou": audit["silhouette_iou"],
         "labels": torch.tensor([CLASSES.index(r["label"]) for r in rows]),
         "split": [r["split"] for r in rows],
         "features": torch.cat(features),
@@ -68,6 +75,17 @@ def extract(blur=False):
     target = CACHE / ("blur.pt" if blur else "features.pt")
     torch.save(data, target)
     print(target.name, data["features"].shape, f"{perf_counter() - start:.1f}s")
+
+
+def load_features(blur=False):
+    """换划分后必须重提特征，防止新标签或新划分配上旧缓存。"""
+    path = CACHE / ("blur.pt" if blur else "features.pt")
+    if not path.exists():
+        raise FileNotFoundError("Run prepare.py and features.py before training or evaluation.")
+    data = torch.load(path, map_location="cpu", weights_only=True)
+    if data["split_sha256"] != split_digest():
+        raise ValueError("Feature cache and split.csv disagree. Run features.py again.")
+    return data
 
 
 def get_split(data, split, device):

@@ -3,6 +3,7 @@
 import argparse
 import csv
 import hashlib
+import json
 import random
 import urllib.request
 from collections import Counter
@@ -12,15 +13,18 @@ from time import perf_counter
 from zipfile import ZipFile
 
 import cv2
+import numpy as np
 
 from render import SIZE, render
+from split_groups import make_groups
 
 
 ROOT = Path(__file__).resolve().parent
 ARCHIVE = ROOT / "data" / "ModelNet10.zip"
 URL = "https://3dvision.princeton.edu/projects/2014/3DShapeNets/ModelNet10.zip"
 SHA256 = "9d8679435fc07d1d26f13009878db164a7aa8ea5e7ea3c8880e42794b7307d51"
-CACHE = ROOT / "cache"
+REFERENCE = "v2"
+CACHE = ROOT / "cache" / REFERENCE
 VIEWS = CACHE / "views"
 CLASSES = ["bathtub", "bed", "chair", "desk", "dresser",
            "monitor", "night_stand", "sofa", "table", "toilet"]
@@ -48,10 +52,18 @@ def load_views(sample_id):
     return image.reshape(12, SIZE, SIZE)
 
 
-def save_object(archive, name):
+def rotation_key(images):
+    """相机起点改变时，12 个视角只是循环移位。取同一个起点来做比较。"""
+    keys = [hashlib.sha256(image).digest() for image in images]
+    rotations = [keys[i:] + keys[:i] for i in range(len(keys))]
+    first = min(rotations)
+    return hashlib.sha256(b"".join(first)).hexdigest()
+
+
+def save_object(archive, name, use_cache):
     sample_id = Path(name).stem
     file = VIEWS / (sample_id + ".png")
-    if file.exists():
+    if use_cache and file.exists():
         images = load_views(sample_id)
     else:
         images = render(archive.read(name))
@@ -67,15 +79,19 @@ def save_object(archive, name):
     if (images == 255).all(axis=(1, 2)).any():
         raise ValueError(f"Blank view for {sample_id}")
     label, split = name.split("/")[1:3]
-    return dict(id=sample_id, label=label, split=split, views_sha256=hashlib.sha256(images).hexdigest())
+    # 背景像素为 255。保留每张图的完整轮廓，忽略表面明暗。
+    masks = images < 255
+    return dict(id=sample_id, label=label, split=split,
+                views_sha256=hashlib.sha256(images).hexdigest(),
+                rotated_pixels=rotation_key(images), mask_sha256=rotation_key(np.packbits(masks, axis=2)),
+                areas=np.count_nonzero(masks, axis=(1, 2)))
 
 
 def make_split(rows, seed=460):
-    # 同一几何模型可能有两个文件名，甚至两个不同标签。
-    # 官方测试集不动，训练侧有完全相同的 12 张图时去掉重复组。
-    counts = Counter(r["views_sha256"] for r in rows)
+    # 官方测试集不变。训练侧排除轮廓组内所有重复项，包括标签冲突的情况。
+    counts = Counter(r["group"] for r in rows)
     for row in rows:
-        if row["split"] == "train" and counts[row["views_sha256"]] > 1:
+        if row["split"] == "train" and counts[row["group"]] > 1:
             row["split"] = "excluded"
 
     rng = random.Random(seed)
@@ -92,9 +108,20 @@ def read_split():
         return list(csv.DictReader(f))
 
 
-def prepare(workers=6):
+def split_digest():
+    return hashlib.sha256((CACHE / "split.csv").read_bytes()).hexdigest()
+
+
+def prepare(workers=6, fresh=False):
     check_archive()
     VIEWS.mkdir(parents=True, exist_ok=True)
+    config = json.loads((ROOT / "experiment.json").read_text())
+    renderer = (ROOT / "render.py").read_text(encoding="utf-8")
+    render_hash = hashlib.sha256(renderer.encode()).hexdigest()
+    audit = CACHE / "audit.json"
+    old = json.loads(audit.read_text()) if audit.exists() else {}
+    use_cache = not fresh and old.get("renderer") == render_hash
+    print("Checking saved views" if use_cache else "Rendering from CAD", flush=True)
     start = perf_counter()
     rows = []
     with ZipFile(ARCHIVE) as archive:
@@ -103,19 +130,36 @@ def prepare(workers=6):
         if len(names) != 4899 or len(set(Path(s).stem for s in names)) != len(names):
             raise ValueError("Unexpected object list")
         with ThreadPoolExecutor(workers) as pool:
-            for i, row in enumerate(pool.map(lambda s: save_object(archive, s), names), 1):
+            tasks = pool.map(lambda s: save_object(archive, s, use_cache), names)
+            for i, row in enumerate(tasks, 1):
                 rows.append(row)
                 if i % 100 == 0 or i == len(names):
                     print(f"{i}/{len(names)} objects in {perf_counter() - start:.1f}s", flush=True)
-    make_split(rows)
+    print("Checking for overlapping objects", flush=True)
+    pairs = make_groups(rows, load_views, config["silhouette_iou"])
+    with (CACHE / "pairs.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["first", "second", "iou", "shift", "reflected"])
+        writer.writeheader()
+        writer.writerows(pairs)
+    make_split(rows, config["split_seed"])
     with (CACHE / "split.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    print(Counter(r["split"] for r in rows))
+    test_groups = {r["group"] for r in rows if r["split"] == "test"}
+    excluded = [r for r in rows if r["split"] == "excluded"]
+    report = dict(renderer=render_hash, archive=SHA256, split_seed=config["split_seed"],
+                  split_sha256=split_digest(), counts=Counter(r["split"] for r in rows),
+                  silhouette_iou=config["silhouette_iou"], matching_pairs=len(pairs),
+                  test_groups=len(test_groups),
+                  excluded_matching_test=sum(r["group"] in test_groups for r in excluded))
+    audit.write_text(json.dumps(report, indent=2))
+    print(report["counts"])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--workers", type=int, default=6)
-    prepare(parser.parse_args().workers)
+    parser.add_argument("--fresh", action="store_true", help="Rebuild all images from CAD")
+    args = parser.parse_args()
+    prepare(args.workers, args.fresh)

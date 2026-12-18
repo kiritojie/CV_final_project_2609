@@ -5,16 +5,16 @@ import json
 import torch
 from torch import nn
 
-from features import get_split
+from features import get_split, load_features
 from model import ViewClassifier
-from prepare import CACHE, ROOT
+from prepare import ROOT
 from train import random_views
 
 
 def main():
     torch.set_num_threads(2)
     config = json.loads((ROOT / "experiment.json").read_text())
-    data = torch.load(CACHE / "features.pt", weights_only=True)
+    data = load_features()
     x, y, ids = get_split(data, "train", "cpu")
 
     # 与 train.py 一样，先打乱物体顺序，再为每个物体随机抽三个角度。

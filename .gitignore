@@ -24,6 +24,9 @@ Thumbs.db
 /datasets/
 /checkpoints/
 /runs/
+/demo_data/
+/reports/
+/output/
 /cache/
 /tmp/
 /submission/

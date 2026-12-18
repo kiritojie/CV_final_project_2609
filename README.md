@@ -1,6 +1,6 @@
-# CS460 Computer Vision Final Project
+# ViewFusion
 
-This repository tracks the code, configurations and reproducibility notes for the course project. The research question is still open. The environment check uses synthetic inputs only. No project model has been trained or evaluated yet.
+**Where should three cameras look?** This CS460 project compares adjacent and evenly spaced viewpoints for category recognition on ModelNet10. The experiment uses the same objects, classifier weights and number of images in both conditions. The [study plan](PROTOCOL.md) defines the comparison before test evaluation.
 
 ## Check the Windows environment
 
@@ -18,12 +18,21 @@ py -3.12 -m venv .venv
 
 The check runs a forward pass and an optimizer step, reloads an in-memory checkpoint, compares predictions and exercises image processing, plotting and evaluation. It finishes with `PASS  Environment ready. Synthetic check only.`
 
-## From experiments to submission
+## Run the experiment
 
-Once the question is set, keep the data split, model configuration, original logs and representative predictions traceable to each run. Record the source commit that generated each reported result. Keep private material, raw datasets and large weights outside Git.
+Run the following from the project directory using the Python environment above.
+
+```powershell
+.\.venv\Scripts\python.exe test_viewfusion.py
+.\.venv\Scripts\python.exe prepare.py --workers 8
+.\.venv\Scripts\python.exe features.py
+.\.venv\Scripts\python.exe train.py --name v1
+```
+
+`prepare.py` retrieves the official CAD archive and renders twelve views per object. `features.py` downloads the frozen ResNet-18 encoder and caches its outputs. `train.py` writes the settings, loss log and validation-selected heads to a new folder in `runs/`. For a short practice run, use `train.py --name practice --quick`. Keep separate names for separate runs.
 
 Use the [submission checklist](SUBMISSION.md) to prepare a separate package for the instructor. The working repository and the course submission have different contents.
 
 ## Assistance
 
-OpenAI Codex helped set up the Windows environment, write the synthetic checks and prepare packaging and documentation. The final submission will describe the actual contributions and verification performed during the experiments.
+This is an AI-assisted development version. OpenAI Codex helped with study design, environment setup, rendering, training code, experiments, testing and documentation. See the study plan for method and data sources.

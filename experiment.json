@@ -1,0 +1,27 @@
+{
+  "seeds": [
+    17,
+    42,
+    73
+  ],
+  "models": [
+    "max1",
+    "max3",
+    "mean3",
+    "attention3",
+    "max2",
+    "max4",
+    "max6",
+    "max12"
+  ],
+  "epochs": 35,
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "weight_decay": 0.01,
+  "split_seed": 460,
+  "features": "ResNet18 IMAGENET1K_V1, frozen",
+  "selection": "Highest validation accuracy, earliest tie. All 220 triples for k=3, unique equally spaced starts otherwise.",
+  "primary": "max3 uniformly spaced minus adjacent, mean over starts and seeds within object",
+  "bootstrap_resamples": 5000,
+  "bootstrap_seed": 460
+}

@@ -1,0 +1,34 @@
+# Preparing the instructor copy
+
+This checklist is for assembling and checking the final hand-in. The project guide and course announcements determine what to submit.
+
+## Collect evidence during each run
+
+- Save the split and sample IDs. Respect any official held-out split, keep related examples together and split before applying augmentation.
+- Record the source commit, seed, preprocessing, trainable parameters, optimizer settings and checkpoint selection rule. Use the same run ID in the configuration, raw log, predictions and figure captions.
+- Keep the original training loss by epoch or optimizer step. Select checkpoints on validation data and report final metrics on the stated evaluation split.
+- Save predictions that show where the baseline and variant agree or differ. Include each sample ID, ground truth and the run or checkpoint that produced the prediction.
+
+## Assemble a separate folder
+
+Create a local `submission/` directory when the results are ready. Copy in only the files intended for the instructor. The following names are suggestions. The packaging helper expects a top-level `README.md` and an English report in PDF format.
+
+| Item | What to include |
+| --- | --- |
+| English report | In your own words, explain the question, personally trained or fine-tuned baseline, meaningful variant, findings and limits. Interpret a specific interval of a real loss curve and explain one training decision. Compare ground truth and predictions visually. Credit data, methods, weights and adapted code. |
+| Code and configuration | Include the actual training, evaluation, curve generation and sample prediction commands or notebook cells, with their dependencies and run configurations. |
+| Evidence | Include the original machine-generated training log for each reported curve. Provide checkpoints or accessible download links. |
+| Small test pack | Typically 5–10 held-out images with labels and saved predictions suffice. If redistribution is restricted, provide the exact IDs and retrieval instructions. The small pack is for verification. Compute report metrics on the declared evaluation split. |
+| Instructor README | Give versioned dependencies, data and weight locations, exact reproduction commands, and a named example with its expected prediction. Credit sources and describe AI assistance, personal work and verification. |
+
+## Build and test the ZIP
+
+From the repository root, run the following command with Python 3.12. It uses only the standard library.
+
+```powershell
+py -3.12 tools/package_submission.py
+```
+
+The helper prints the file list, checks the archive and enforces a conservative limit of 50,000,000 bytes. A successful build replaces the local `dist/CS460_Final_Project.zip`. Both folders are ignored by Git. If the archive exceeds the limit, move large checkpoints or samples to an accessible download and update the instructor README before rebuilding.
+
+Before submitting, extract the ZIP in a fresh directory. Follow its own README to regenerate the curve from the raw log and reproduce the named prediction. Verify links without relying on the owner's signed-in session. Be ready to explain the weight update, an observed error and how it relates to the question.

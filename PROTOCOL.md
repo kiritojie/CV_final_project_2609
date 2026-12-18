@@ -25,6 +25,8 @@ Use validation accuracy for checkpoint selection, with the first epoch winning t
 
 Report accuracy and macro-F1. For each seed and policy, form one confusion matrix over its object and camera-group pairs, then compute macro-F1. Each object has the same number of groups within a policy. Do not treat these pairs as independent objects. For fixed examples use seed 17 and the explicitly stated angle indices. No test-time selection of the best angle for an individual object.
 
+**Data audit before test evaluation.** The rendering pass found 903 distinct ordered view stacks among 908 test IDs. Keep the official test split for the main result and repeat the paired comparison with one vote per distinct stack as a sensitivity check. Of the 141 excluded training IDs, 54 matched a test rendering and 87 belonged to repeated groups inside the training split. The resulting training and validation sizes are 3,465 and 385.
+
 ## Background
 
 - CS460 lectures on cameras, filters, CNNs, attention and 3D deep learning. Lecture 13, slides 6–11, motivated the pooling experiment.

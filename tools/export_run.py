@@ -19,7 +19,7 @@ def files_for_run(name):
         "main.py", "model.py", "render.py", "prepare.py", "split_groups.py", "features.py",
         "train.py", "evaluate.py", "followup.py", "rotation.py", "sample.py", "plot.py",
         "demo.py", "demo_template.html", "practice.py", "read_log.py", "learn_step.py",
-        "test_viewfusion.py", "check_env.py", "tools/check_runs.py", "tools/check_results.py",
+        "test_viewfusion.py", "check_env.py", "inspect_views.py", "tools/check_runs.py", "tools/check_results.py",
         "tools/download_data.py", "requirements-windows.txt", "experiment.json", "PROTOCOL.md",
         "cache/v2/audit.json", "cache/v2/split.csv", "cache/v2/pairs.csv",
         "samples/ids.csv", "samples/features24.pt", f"configs/{name}.csv",

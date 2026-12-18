@@ -11,7 +11,7 @@ import torch
 
 from features import encode, load_encoder, load_features
 from model import load_head, save_torch
-from prepare import ARCHIVE, CACHE, CLASSES, REFERENCE, ROOT, check_archive, load_views
+from prepare import ARCHIVE, CACHE, CLASSES, REFERENCE, ROOT, check_archive, load_views, read_mesh
 from render import SIZE, render
 
 SAMPLES = ROOT / "samples"
@@ -73,7 +73,7 @@ def save_pack():
             features.append(x)
             images = np.empty((24, SIZE, SIZE), dtype=np.uint8)
             images[::2] = load_views(sample_id)
-            raw = archive.read(f"ModelNet10/{row['label']}/test/{sample_id}.off")
+            raw = read_mesh(archive, f"ModelNet10/{row['label']}/test/{sample_id}.off")
             images[1::2] = render(raw, range(15, 360, 30))
             write_sheet(folder / (sample_id + ".png"), images)
     save_torch({"ids": ids, "features": torch.stack(features)}, PACK)
@@ -97,7 +97,7 @@ def from_cad():
     with ZipFile(ARCHIVE) as archive:
         for row in sample_rows():
             path = f"ModelNet10/{row['label']}/test/{row['id']}.off"
-            images = render(archive.read(path), SAMPLE_ANGLES)
+            images = render(read_mesh(archive, path), SAMPLE_ANGLES)
             write_sheet(folder / (row["id"] + ".png"), images)
             features.append(encode(encoder, images))
     return torch.stack(features)

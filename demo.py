@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from model import all_triples, load_head
-from prepare import ARCHIVE, CLASSES, REFERENCE, ROOT, VIEWS, check_archive, load_views
+from prepare import ARCHIVE, CLASSES, REFERENCE, ROOT, VIEWS, check_archive, load_views, read_mesh
 from render import read_off, render
 from sample import load_pack, sample_rows
 
@@ -21,7 +21,7 @@ def b64(data):
 
 def object_graphics(archive, row):
     sample_id = row["id"]
-    raw = archive.read(f"ModelNet10/{row['label']}/test/{sample_id}.off")
+    raw = read_mesh(archive, f"ModelNet10/{row['label']}/test/{sample_id}.off")
     vertices, faces = read_off(raw)
     # Only the interactive preview uses quantized geometry. Inference uses the original images.
     points = np.round(vertices[faces] * 32767).astype("<i2")

@@ -11,7 +11,7 @@ import torch
 from evaluate import check_split, object_groups, paired_interval, write_table
 from features import ENCODER, encode, get_split, load_encoder, load_features
 from model import load_head, predict_groups, save_torch
-from prepare import ARCHIVE, CACHE, REFERENCE, ROOT, check_archive, read_split
+from prepare import ARCHIVE, CACHE, REFERENCE, ROOT, check_archive, read_mesh, read_split
 from render import render
 
 
@@ -36,7 +36,7 @@ def shifted_features(ids, offset, device, split_hash, workers):
             jobs = []
             for row in batch:
                 name = f"ModelNet10/{row['label']}/test/{row['id']}.off"
-                jobs.append(pool.submit(render, archive.read(name), angles))
+                jobs.append(pool.submit(render, read_mesh(archive, name), angles))
             images = np.concatenate([job.result() for job in jobs])
             x = encode(encoder, images)
             features.append(x.reshape(len(batch), 12, 512))

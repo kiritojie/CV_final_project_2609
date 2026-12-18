@@ -6,11 +6,12 @@ import hashlib
 import json
 import random
 import urllib.request
-from collections import Counter
+import zlib
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 import cv2
 import numpy as np
@@ -65,13 +66,24 @@ def rotation_key(images):
     return hashlib.sha256(b"".join(first)).hexdigest()
 
 
-def save_object(archive, name, use_cache):
+def read_mesh(archive, name):
+    try:
+        return archive.read(name)
+    except (BadZipFile, zlib.error, EOFError):
+        # 读取失败时先核对原始 ZIP，再用独立文件句柄重读一次。仍然失败就停止。
+        print("Checking archive before retrying", name, flush=True)
+        check_archive()
+        with ZipFile(ARCHIVE) as retry:
+            return retry.read(name)
+
+
+def save_object(name, raw):
     sample_id = Path(name).stem
     file = VIEWS / (sample_id + ".png")
-    if use_cache and file.exists():
+    if raw is None:
         images = load_views(sample_id)
     else:
-        images = render(archive.read(name))
+        images = render(raw)
         # 每个物体一张长图，从上到下是 0°, 30°, ..., 330°。
         strip = images.reshape(12 * SIZE, SIZE)
         ok, data = cv2.imencode(".png", strip, [cv2.IMWRITE_PNG_COMPRESSION, 1])
@@ -117,6 +129,21 @@ def split_digest():
     return hashlib.sha256((CACHE / "split.csv").read_bytes()).hexdigest()
 
 
+def render_objects(archive, names, workers, use_cache):
+    # 只有主线程读取压缩包。渲染任务按原顺序取回，避免打乱后面的随机划分。
+    pending = deque()
+    with ThreadPoolExecutor(workers) as pool:
+        for name in names:
+            cached = use_cache and (VIEWS / (Path(name).stem + ".png")).is_file()
+            raw = None if cached else read_mesh(archive, name)
+            pending.append(pool.submit(save_object, name, raw))
+            # 限制排队的模型数量，不需要一次把全部网格读到内存。
+            if len(pending) >= 8 * workers:
+                yield pending.popleft().result()
+        for task in pending:
+            yield task.result()
+
+
 def prepare(workers=6, fresh=False):
     check_archive()
     VIEWS.mkdir(parents=True, exist_ok=True)
@@ -134,12 +161,10 @@ def prepare(workers=6, fresh=False):
                        if s.startswith("ModelNet10/") and s.endswith(".off"))
         if len(names) != 4899 or len(set(Path(s).stem for s in names)) != len(names):
             raise ValueError("Unexpected object list")
-        with ThreadPoolExecutor(workers) as pool:
-            tasks = pool.map(lambda s: save_object(archive, s, use_cache), names)
-            for i, row in enumerate(tasks, 1):
-                rows.append(row)
-                if i % 100 == 0 or i == len(names):
-                    print(f"{i}/{len(names)} objects in {perf_counter() - start:.1f}s", flush=True)
+        for i, row in enumerate(render_objects(archive, names, workers, use_cache), 1):
+            rows.append(row)
+            if i % 100 == 0 or i == len(names):
+                print(f"{i}/{len(names)} objects in {perf_counter() - start:.1f}s", flush=True)
     print("Checking for overlapping objects", flush=True)
     pairs = make_groups(rows, load_views, config["silhouette_iou"])
     with (CACHE / "pairs.csv").open("w", newline="", encoding="utf-8") as f:

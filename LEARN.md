@@ -31,12 +31,15 @@ $py = ".\.venv\Scripts\python.exe"
 | 入门 | [read_log.py 11–37](read_log.py#L11-L37) | 读指定轮数，用普通循环找验证集表现最好的一轮 | 查 31 到 34 轮能看到四行记录，选权重仍使用整条曲线 |
 | 入门 | [plot.py 39–63](plot.py#L39-L63) | 从 CSV 里只取 `max3_s17`，先画一条原始曲线 | 横轴 1 到 35，有 35 个原始值，第 5 轮约 0.3603 |
 | 入门 | [evaluate.py 23–29](evaluate.py#L23-L29) | 先用小样例手算准确率，再核对函数结果 | 标签 `[0,1]`，预测 `[[0,1],[1,1]]`，四次里对三次 |
+| 入门 | [inspect_views.py 34–42](inspect_views.py#L34-L42) | 按角度输出三个单视角类别，再打印合并后的类别 | 床头柜样例单看有两张正确，融合后预测为斗柜 |
 | 进阶 | [model.py 28–58](model.py#L28-L58) | 先写 max 和 mean，观察 `dim=1` 消掉哪一维 | 输入 `[128,3,512]`，聚合后 `[128,512]`，输出 `[128,10]` |
 | 进阶 | [train.py 18–41](train.py#L18-L41) | 按顺序写无放回抽角度、前向、交叉熵和更新 | 每个物体抽三张不同图，最后一小批按真实大小计入平均损失 |
 | 进阶 | [train.py 44–74](train.py#L44-L74) | 从验证日志手选一次权重，再看保存条件 | `max3_s17` 选中第 31 轮，平局保留更早的权重 |
 | 进阶 | [features.py 19–39](features.py#L19-L39) | 跟着看灰度图转三通道、归一化与特征提取 | 每张图得到 512 个特征，ResNet 不更新参数 |
 
 **需要多花时间的部分。** [三角形深度测试](render.py#L42-L75)、[轮廓匹配和分组](split_groups.py#L6-L54)、[配对重抽样](evaluate.py#L49-L68)、[重新渲染偏转视角](rotation.py#L18-L47) 和 [交互页生成](demo.py#L39-L77) 分开读。能用一个反例解释每段代码要防止什么问题，比背完整实现有用。`tools/` 里的校验和打包脚本可以最后再看。
+
+**为什么有两票正确还会认错。** 跑 `& $py inspect_views.py`。第一个模型在每张图上给出一个类别。第二个模型先合并 512 列特征，再输出类别。对同一件床头柜，三张图分别认成床、床头柜、床头柜，合起来却认成了斗柜。尝试手画一个只有两列特征的例子，解释合并后的向量为什么可能与每一行都不同。计数代码只分析已有的测试预测，探索新角度仍然用验证集。
 
 ## 把更新的三行代码看懂
 
@@ -76,6 +79,7 @@ $py = ".\.venv\Scripts\python.exe"
 & $py sample.py --name my_run
 & $py tools/check_runs.py --name my_run --source --output configs/my_run.csv
 & $py tools/check_results.py --name my_run
+& $py inspect_views.py --name my_run
 & $py plot.py --name my_run
 & $py main.py --name my_run --id desk_0205
 & $py demo.py --name my_run

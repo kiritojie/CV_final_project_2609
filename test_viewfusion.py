@@ -1,22 +1,26 @@
 """Small checks that run without downloading any CAD objects or model weights."""
 
 import csv
+import hashlib
 import io
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from zipfile import BadZipFile, ZipFile
 
 import cv2
 import numpy as np
 import torch
 
 from evaluate import paired_interval
+from inspect_views import count_cases
 from main import angle_indices
 from model import ViewClassifier, adjacent_views, all_triples, load_head, predict_groups, save_torch, spaced_views
 from practice import make_layouts
-from prepare import load_views, make_split, rotation_key
+from prepare import load_views, make_split, read_mesh, render_objects, rotation_key
 from read_log import read_run, show_interval
 from render import SIZE, camera, draw_triangles
 from rotation import rotations
@@ -90,6 +94,13 @@ class ViewTests(unittest.TestCase):
         for k in [1, 2, 3, 4, 6, 12]:
             self.assertEqual(sorted(i for row in spaced_views(k) for i in row), list(range(12)))
 
+    def test_fused_prediction_can_disagree_with_a_majority(self):
+        # 一个物体三张都错但融合正确。另一个两票正确但融合错误。
+        data = {"labels": np.array([1, 2]),
+                "max1_s17": np.array([[2, 3, 3], [1, 2, 2]]),
+                "max3_s17_all": np.array([[1], [3]])}
+        self.assertEqual(count_cases(data, [17], [(0, 1, 2)]), (2, 1, 1, 1))
+
     def test_camera_indices_and_full_rotations(self):
         self.assertEqual(angle_indices([345, 0, 30]), [23, 0, 2])
         for angles in [[0, 30], [0, 0, 30], [44, 90, 180], [0, 120, 360]]:
@@ -132,6 +143,34 @@ class ViewTests(unittest.TestCase):
                 path.write_bytes(b"")
                 with self.assertRaises(ValueError):
                     load_views("desk_0205")
+
+    def test_zip_reads_are_serial_and_output_order_is_stable(self):
+        reader = threading.get_ident()
+        names = [f"item_{i}.off" for i in range(40)]
+
+        def read(name):
+            self.assertEqual(threading.get_ident(), reader)
+            return name.encode()
+
+        archive = Mock()
+        archive.read.side_effect = read
+        with patch("prepare.save_object", side_effect=lambda name, raw: (name, raw)):
+            results = list(render_objects(archive, names, 3, False))
+        self.assertEqual(results, [(name, name.encode()) for name in names])
+
+    def test_retry_checks_the_archive_before_reading_again(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "models.zip"
+            with ZipFile(path, "w") as output:
+                output.writestr("test.off", b"ok")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            broken = Mock()
+            broken.read.side_effect = BadZipFile("Read failed")
+            with patch("prepare.ARCHIVE", path), redirect_stdout(io.StringIO()):
+                with patch("prepare.SHA256", digest):
+                    self.assertEqual(read_mesh(broken, "test.off"), b"ok")
+                with patch("prepare.SHA256", "wrong"), self.assertRaises(ValueError):
+                    read_mesh(broken, "test.off")
 
     def test_changed_replay_values_are_detected(self):
         row = dict(id="desk_0205", truth="desk", run="max3_s17", degrees="0 120 240",

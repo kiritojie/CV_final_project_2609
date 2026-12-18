@@ -29,6 +29,12 @@ One grayscale image is the baseline. For three images, a frozen ResNet-18 produc
 
 ![All 220 camera triples and class changes](runs/v2/figures/angles.png)
 
+### Does pooling follow a majority vote?
+
+The three views of `night_stand_0220` at 0°, 120° and 240° give **bed, night stand, night stand** when classified one at a time by `max1_s17`. The max-pooled head predicts **dresser**. It chooses the largest value in each of 512 feature positions before producing class scores.
+
+[inspect_views.py](inspect_views.py) checks this example and the full original-grid predictions. At least one single view was correct in 94.92% of adjacent triples and 95.77% of evenly spaced triples. Among 10,896 evenly spaced decisions (908 objects × 4 starts × 3 seeds), the pooled head missed 221 cases with a correct single-view majority. It got 60 right when all three single predictions were wrong. The single-view head was trained separately, so this is a descriptive check. It uses ground truth and cannot serve as a rule for choosing cameras.
+
 ## Run it on Windows
 
 Use PowerShell in the project folder. The reference machine used Python 3.12.4 on Windows x64. If the virtual environment already exists, set `$py` and go straight to the checks.
@@ -56,6 +62,7 @@ For the **CUDA** environment used for training on an RTX 4060 Laptop GPU, use `&
 & $py read_log.py --start 31 --end 34
 & $py tools/check_runs.py --source
 & $py tools/check_results.py
+& $py inspect_views.py
 & $py plot.py --loss-only --output output/curve_check
 & $py plot.py --output output/figures
 ```
@@ -98,6 +105,7 @@ Run `tools/download_data.py` first. Each full run needs a new name. The scripts 
 & $py sample.py --name repeat
 & $py tools/check_runs.py --name repeat --source --output configs/repeat.csv
 & $py tools/check_results.py --name repeat
+& $py inspect_views.py --name repeat
 & $py plot.py --name repeat
 & $py demo.py --name repeat
 ```
@@ -112,6 +120,8 @@ Run `tools/download_data.py` first. Each full run needs a new name. The scripts 
 The Windows path check exposed two issues. OpenCV could fail to open an existing training PNG inside a Chinese-named directory. The loader now reads bytes with Python before decoding. PyTorch also used different internal archive names when saving tensors to certain paths. Writing through an open file keeps the archive layout consistent.
 
 After these changes, a full fit from the verified image stacks reproduced all 24 checkpoint tensor payloads, all four feature packs and the original measurements. The 21 files containing logs, predictions, summaries and figures were byte-identical to the earlier FP32 v2 run. The recorded source hashes and file-container hashes changed. Use the [current index](configs/v2.csv) for this checkout. Both the image loader and the saved file layout have regression tests.
+
+An intermittent ZIP decompression error occurred during a multithreaded render. Four sequential passes over the complete archive returned identical mesh contents. The current loader reads each mesh on the main thread and sends a bounded queue of meshes to the renderer. If decompression fails, it checks the archive SHA-256 and reopens the file for one retry. A persistent failure stops the run before any incomplete split can be used.
 
 ## Export a review copy
 

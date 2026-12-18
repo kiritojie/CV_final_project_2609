@@ -53,13 +53,14 @@ For the **CUDA** environment used for training on an RTX 4060 Laptop GPU, use `&
 ```powershell
 & $py -m pip check
 & $py test_viewfusion.py
-& $py tools/check_runs.py
+& $py read_log.py --start 31 --end 34
+& $py tools/check_runs.py --source
 & $py tools/check_results.py
 & $py plot.py --loss-only --output output/curve_check
 & $py plot.py --output output/figures
 ```
 
-The run check matches 24 checkpoints with 840 rows of [unmodified loss and validation data](runs/v2/history.csv). The result check recomputes the camera comparisons and intervals from saved class predictions. It also checks split membership when `cache/v2/split.csv` is present. The first plot command recreates `output/curve_check/loss.png` for `max1_s17` and `max3_s17`. Add `--seed 42` to inspect a different run.
+[read_log.py](read_log.py) uses only Python’s standard library. It shows the requested epochs and the first validation maximum over the entire run. `--source` compares six training files with the hashes recorded during training. Omit this flag to inspect an earlier run after editing the code. The run check matches 24 checkpoints with 840 rows of [unmodified loss and validation data](runs/v2/history.csv). The result check recomputes the camera comparisons and intervals from saved class predictions. It also checks split membership when `cache/v2/split.csv` is present. The first plot command recreates `output/curve_check/loss.png` for `max1_s17` and `max3_s17`. Add `--seed 42` to inspect a different run.
 
 ### Predict a named example
 
@@ -95,7 +96,7 @@ Run `tools/download_data.py` first. Each full run needs a new name. The scripts 
 & $py rotation.py --name repeat
 & $py sample.py --name repeat --make-pack --save
 & $py sample.py --name repeat
-& $py tools/check_runs.py --name repeat --output configs/repeat.csv
+& $py tools/check_runs.py --name repeat --source --output configs/repeat.csv
 & $py tools/check_results.py --name repeat
 & $py plot.py --name repeat
 & $py demo.py --name repeat
@@ -105,6 +106,16 @@ Run `tools/download_data.py` first. Each full run needs a new name. The scripts 
 - [train.py](train.py) trains the heads for 35 epochs. For three views it checks all 220 triples on validation. It keeps the earliest checkpoint with the highest validation accuracy. See [experiment settings](experiment.json) and [run configuration with source hashes](runs/v2/config.json).
 - After feature extraction, `& $py learn_step.py` traces one update on CPU. `& $py train.py --quick --name practice` trains two short runs. `& $py practice.py --angles 0 60 120` compares three layouts on validation using the reference model. The complete evaluation commands require all eight model settings.
 - To change the renderer, use a fresh working copy with a new cache. Regenerate both feature grids and the sample pack before comparing the new run. Numerical results can vary across platforms.
+
+## Reproduction notes
+
+The Windows path check exposed two issues. OpenCV could fail to open an existing training PNG inside a Chinese-named directory. The loader now reads bytes with Python before decoding. PyTorch also used different internal archive names when saving tensors to certain paths. Writing through an open file keeps the archive layout consistent.
+
+After these changes, a full fit from the verified image stacks reproduced all 24 checkpoint tensor payloads, all four feature packs and the original measurements. The 21 files containing logs, predictions, summaries and figures were byte-identical to the earlier FP32 v2 run. The recorded source hashes and file-container hashes changed. Use the [current index](configs/v2.csv) for this checkout. Both the image loader and the saved file layout have regression tests.
+
+## Export a review copy
+
+The [export instructions](SUBMISSION.md#export-one-full-run-automatically) show how to collect one named run together with your own PDF and README. This step is local. It keeps other training folders and raw data out of the ZIP.
 
 ## Evidence and credits
 

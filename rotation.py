@@ -10,7 +10,7 @@ import torch
 
 from evaluate import check_split, object_groups, paired_interval, write_table
 from features import ENCODER, encode, get_split, load_encoder, load_features
-from model import load_head, predict_groups
+from model import load_head, predict_groups, save_torch
 from prepare import ARCHIVE, CACHE, REFERENCE, ROOT, check_archive, read_split
 from render import render
 
@@ -43,7 +43,7 @@ def shifted_features(ids, offset, device, split_hash, workers):
             if i % 80 == 0:
                 print(f"New camera views for {i + len(batch)}/{len(rows)} objects", flush=True)
     x = torch.cat(features)
-    torch.save(dict(ids=ids, split_sha256=split_hash, encoder=ENCODER, features=x), path)
+    save_torch(dict(ids=ids, split_sha256=split_hash, encoder=ENCODER, features=x), path)
     return x.to(device)
 
 

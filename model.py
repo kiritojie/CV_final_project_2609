@@ -76,3 +76,9 @@ def predict_groups(model, x, groups):
         logits = model(views)
         labels.append(logits.argmax(dim=1).reshape(len(batch), len(groups)))
     return torch.cat(labels)
+
+
+def save_torch(data, path):
+    # 统一传入打开的文件，避免中英文路径改变 .pt 内部目录名和校验值。
+    with path.open("wb") as file:
+        torch.save(data, file)

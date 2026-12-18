@@ -28,12 +28,13 @@ $py = ".\.venv\Scripts\python.exe"
 | 入门 | [sample.py 29–50](sample.py#L29-L50) | 读取样例 ID 和标签，按行拆开一张拼图 | 十行样例，每张得到 24 张 224 × 224 的图，第 8 号下标是 120° |
 | 入门 | [model.py 9–22](model.py#L9-L22) | 自己写等间距和相邻相机的循环 | 三视角有四种不同的均匀布局，十二种相邻布局，包含跨过零度的组合 |
 | 入门 | [practice.py 12–37](practice.py#L12-L37) | 用取余实现旋转，用正确数除以预测总数 | 最后一个相邻起点得到 `[11, 0, 1]`，每组角度评估 352 × 12 次 |
+| 入门 | [read_log.py 11–37](read_log.py#L11-L37) | 读指定轮数，用普通循环找验证集表现最好的一轮 | 查 31 到 34 轮能看到四行记录，选权重仍使用整条曲线 |
 | 入门 | [plot.py 39–63](plot.py#L39-L63) | 从 CSV 里只取 `max3_s17`，先画一条原始曲线 | 横轴 1 到 35，有 35 个原始值，第 5 轮约 0.3603 |
 | 入门 | [evaluate.py 23–29](evaluate.py#L23-L29) | 先用小样例手算准确率，再核对函数结果 | 标签 `[0,1]`，预测 `[[0,1],[1,1]]`，四次里对三次 |
 | 进阶 | [model.py 28–58](model.py#L28-L58) | 先写 max 和 mean，观察 `dim=1` 消掉哪一维 | 输入 `[128,3,512]`，聚合后 `[128,512]`，输出 `[128,10]` |
 | 进阶 | [train.py 18–41](train.py#L18-L41) | 按顺序写无放回抽角度、前向、交叉熵和更新 | 每个物体抽三张不同图，最后一小批按真实大小计入平均损失 |
 | 进阶 | [train.py 44–74](train.py#L44-L74) | 从验证日志手选一次权重，再看保存条件 | `max3_s17` 选中第 31 轮，平局保留更早的权重 |
-| 进阶 | [features.py 18–38](features.py#L18-L38) | 跟着看灰度图转三通道、归一化与特征提取 | 每张图得到 512 个特征，ResNet 不更新参数 |
+| 进阶 | [features.py 19–39](features.py#L19-L39) | 跟着看灰度图转三通道、归一化与特征提取 | 每张图得到 512 个特征，ResNet 不更新参数 |
 
 **需要多花时间的部分。** [三角形深度测试](render.py#L42-L75)、[轮廓匹配和分组](split_groups.py#L6-L54)、[配对重抽样](evaluate.py#L49-L68)、[重新渲染偏转视角](rotation.py#L18-L47) 和 [交互页生成](demo.py#L39-L77) 分开读。能用一个反例解释每段代码要防止什么问题，比背完整实现有用。`tools/` 里的校验和打包脚本可以最后再看。
 
@@ -73,14 +74,15 @@ $py = ".\.venv\Scripts\python.exe"
 & $py rotation.py --name my_run
 & $py sample.py --name my_run --make-pack --save
 & $py sample.py --name my_run
-& $py tools/check_runs.py --name my_run --output configs/my_run.csv
+& $py tools/check_runs.py --name my_run --source --output configs/my_run.csv
 & $py tools/check_results.py --name my_run
 & $py plot.py --name my_run
 & $py main.py --name my_run --id desk_0205
 & $py demo.py --name my_run
 ```
 
+- 只用标准库检查数值可以运行 `& $py read_log.py --name my_run --run max3_s17 --start 31 --end 34`。更换 `--run` 就能检查别的曲线。`--source` 会拿训练时记录的哈希值核对六个源码文件。旧实验与新源码有差异时，先弄清楚改了什么再解释结果。
 - 抽查曲线可以运行 `& $py plot.py --name my_run --loss-only --output output/my_curve`，再从 `runs/my_run/history.csv` 找到图例里的同名训练记录。训练损失来自每个批次更新前的交叉熵，按批次大小加权。
 - 读参考曲线时，`max3_s17` 在第 31 至 34 轮训练损失从 0.1519 降到 0.1410，验证准确率从 95.98% 降到 95.53%。尝试用自己的话解释为什么保存第 31 轮。再挑你实际训练中观察到的区间，不要预设两次结果一定相同。
 - 记下你选题和预测的理由、亲自改了哪些函数、运行名、观察到的两处现象及验证方式。报告要用你自己的英文，README 按实际情况标明 AI 协助和个人工作。重跑已有程序、亲自实现函数、自己分析结果分别记录。
-- [打包清单](SUBMISSION.md) 说明了如何保留训练日志、配置、样例、权重和英文报告。不要混用 v1 与 v2 的同名权重。
+- [打包清单](SUBMISSION.md) 里有按运行名导出的方法。完成自己的 PDF 和英文 README 后，可以直接收集该次实验，导出工具会核对数据与代码。不要混用 v1 与 v2 的同名权重。

@@ -11,7 +11,7 @@ import torch
 from torch import nn
 
 from features import get_split, load_features
-from model import ViewClassifier, all_triples, predict_groups, spaced_views
+from model import ViewClassifier, all_triples, predict_groups, save_torch, spaced_views
 from prepare import ROOT
 
 
@@ -68,7 +68,7 @@ def run_one(method, seed, config, train, val, folder, writer):
         if correct > best:
             best = correct
             best_epoch = epoch
-            torch.save({"run": run, "epoch": epoch, "pooling": pooling, "views": count,
+            save_torch({"run": run, "epoch": epoch, "pooling": pooling, "views": count,
                         "weights": model.state_dict()}, folder / (run + ".pt"))
     print(f"{run}  epoch {best_epoch}  val {best/pred.numel():.2%}  "
           f"{perf_counter()-start:.1f}s", flush=True)

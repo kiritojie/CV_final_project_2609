@@ -10,6 +10,7 @@ import torch
 from torch import nn
 from torchvision.models import resnet18, ResNet18_Weights
 
+from model import save_torch
 from prepare import CACHE, CLASSES, ROOT, load_views, read_split, split_digest
 
 ENCODER = "resnet18-imagenet1k-v1-fp32"
@@ -79,7 +80,7 @@ def extract(blur=False):
     if not torch.isfinite(data["features"]).all():
         raise ValueError("Invalid feature values")
     target = CACHE / ("blur.pt" if blur else "features.pt")
-    torch.save(data, target)
+    save_torch(data, target)
     print(target.name, data["features"].shape, f"{perf_counter() - start:.1f}s")
 
 

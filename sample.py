@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from features import encode, load_encoder, load_features
-from model import load_head
+from model import load_head, save_torch
 from prepare import ARCHIVE, CACHE, CLASSES, REFERENCE, ROOT, check_archive, load_views
 from render import SIZE, render
 
@@ -76,7 +76,7 @@ def save_pack():
             raw = archive.read(f"ModelNet10/{row['label']}/test/{sample_id}.off")
             images[1::2] = render(raw, range(15, 360, 30))
             write_sheet(folder / (sample_id + ".png"), images)
-    torch.save({"ids": ids, "features": torch.stack(features)}, PACK)
+    save_torch({"ids": ids, "features": torch.stack(features)}, PACK)
 
 
 def from_images():
@@ -107,7 +107,7 @@ def load_pack():
     if not PACK.exists():
         have_images = all((SAMPLES / "images" / (r["id"] + ".png")).exists() for r in sample_rows())
         features = from_images() if have_images else from_cad()
-        torch.save({"ids": [r["id"] for r in sample_rows()], "features": features}, PACK)
+        save_torch({"ids": [r["id"] for r in sample_rows()], "features": features}, PACK)
     data = torch.load(PACK, map_location="cpu", weights_only=True)
     if data["ids"] != [r["id"] for r in sample_rows()]:
         raise ValueError("Sample order differs from the saved pack")

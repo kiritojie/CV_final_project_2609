@@ -13,9 +13,25 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def check_runs(name):
+def check_source(config):
+    # 训练时记录的是统一换行后的源码，Windows 与 GitHub 的换行方式可以不同。
+    names = ["prepare.py", "split_groups.py", "render.py", "features.py", "model.py", "train.py"]
+    changed = []
+    for name in names:
+        code = (ROOT / name).read_text(encoding="utf-8")
+        digest = hashlib.sha256(code.encode("utf-8")).hexdigest()
+        if digest != config["training_code"].get(name):
+            changed.append(name)
+    if changed:
+        raise ValueError("Training source differs from this run: " + ", ".join(changed))
+    print(f"Matched {len(names)} training source files with config.json.")
+
+
+def check_runs(name, source=False):
     folder = ROOT / "runs" / name
     config = json.loads((folder / "config.json").read_text())
+    if source:
+        check_source(config)
     with (folder / "history.csv").open() as f:
         rows = list(csv.DictReader(f))
     for row in rows:
@@ -63,9 +79,10 @@ def check_runs(name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", default="v2")
+    parser.add_argument("--source", action="store_true", help="Also compare the training code with its saved hashes")
     parser.add_argument("--output", type=Path, help="Save the run index as a new CSV")
     args = parser.parse_args()
-    results = check_runs(args.name)
+    results = check_runs(args.name, args.source)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", newline="", encoding="utf-8") as f:

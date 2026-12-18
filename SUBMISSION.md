@@ -27,7 +27,20 @@ The v1 and v2 heads share short names such as `max3_s17`. Use the run directory 
 
 For a new run, use the same run name for training, evaluation, the two follow-up scripts, the sample CSV, figures and index. Check that all values in the English report match that run. Preserve the development record and describe precisely which decisions, edits and training steps you completed personally. Keep the AI-assisted reference report separate from your own report.
 
-## Build and test the ZIP
+## Export one full run automatically
+
+After you have written your own report and instructor README, place them in a private folder such as `reports/`. Complete the training, evaluation, follow-up, rotation, sample, index and plot commands for your chosen run. If that run is called `my_run`, the instructor README should call each script with `--name my_run`. Using just the defaults would select the v2 reference directory.
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py tools/export_run.py --name my_run --report reports/my_report.pdf --readme reports/my_readme.md
+```
+
+The command gathers the recorded training sources, experiment settings, checkpoints, raw logs, plots and the ten samples. It runs the source, checkpoint, split, paired result and sample prediction checks inside a temporary copy. It archives only the selected run and the two documents you provide. A successful export replaces `dist/ViewFusion_my_run_review.zip`. A failed check leaves the previous archive in place.
+
+The exporter targets the file layout of this project. It does not verify report prose or numerical claims inside the PDF, and cannot determine authorship. Check your report against your own log and outputs before sharing. If you added a new module, input type or metric, include it in `files_for_run` or use the manual option below.
+
+## Build and test the ZIP manually
 
 From the repository root, run the following command with Python 3.12. It uses only the standard library.
 

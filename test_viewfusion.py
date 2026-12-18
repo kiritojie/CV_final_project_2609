@@ -1,18 +1,23 @@
 """Small checks that run without downloading any CAD objects or model weights."""
 
 import csv
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
+import cv2
 import numpy as np
 import torch
 
 from evaluate import paired_interval
 from main import angle_indices
-from model import ViewClassifier, adjacent_views, all_triples, load_head, predict_groups, spaced_views
+from model import ViewClassifier, adjacent_views, all_triples, load_head, predict_groups, save_torch, spaced_views
 from practice import make_layouts
-from prepare import make_split, rotation_key
+from prepare import load_views, make_split, rotation_key
+from read_log import read_run, show_interval
 from render import SIZE, camera, draw_triangles
 from rotation import rotations
 from sample import compare_rows, read_sheet, write_sheet
@@ -113,6 +118,21 @@ class ViewTests(unittest.TestCase):
             write_sheet(file, views)
             np.testing.assert_array_equal(read_sheet(file), views)
 
+    def test_training_views_in_chinese_folder(self):
+        # 训练缓存是纵向排列的 12 张图，与 24 张图的样例拼图不同。
+        views = np.arange(12, dtype=np.uint8)[:, None, None] * np.ones((12, SIZE, SIZE), np.uint8)
+        with tempfile.TemporaryDirectory(prefix="视角 缓存 ") as directory:
+            folder = Path(directory)
+            path = folder / "desk_0205.png"
+            ok, data = cv2.imencode(".png", views.reshape(12 * SIZE, SIZE))
+            self.assertTrue(ok)
+            path.write_bytes(data.tobytes())
+            with patch("prepare.VIEWS", folder):
+                np.testing.assert_array_equal(load_views("desk_0205"), views)
+                path.write_bytes(b"")
+                with self.assertRaises(ValueError):
+                    load_views("desk_0205")
+
     def test_changed_replay_values_are_detected(self):
         row = dict(id="desk_0205", truth="desk", run="max3_s17", degrees="0 120 240",
                    prediction="desk", probability="0.750000")
@@ -121,6 +141,17 @@ class ViewTests(unittest.TestCase):
                              ("prediction", "table"), ("degrees", "0 30 60")]:
             with self.assertRaises(ValueError):
                 compare_rows([row], [dict(row, **{field: value})])
+
+    def test_checkpoint_bytes_do_not_depend_on_path(self):
+        values = {"features": torch.arange(10)}
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "sample.pt"
+            second = Path(directory) / "测试 文件.pt"
+            save_torch(values, first)
+            save_torch(values, second)
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            saved = torch.load(second, weights_only=True)
+            self.assertTrue(torch.equal(values["features"], saved["features"]))
 
     def test_bootstrap_keeps_related_objects_together(self):
         config = dict(bootstrap_seed=460, bootstrap_resamples=500)
@@ -149,7 +180,7 @@ class ViewTests(unittest.TestCase):
         config = dict(epochs=2, batch_size=8, learning_rate=0.001, weight_decay=0.01)
         with tempfile.TemporaryDirectory() as d:
             folder = Path(d)
-            with (folder / "check.csv").open("w", newline="") as f:
+            with (folder / "check.csv").open("w", newline="") as f, redirect_stdout(io.StringIO()):
                 run_one("max3", 17, config, (x[:15], y[:15], []), (x[15:], y[15:], []),
                         folder, csv.writer(f))
             with (folder / "check.csv").open() as f:
@@ -157,6 +188,23 @@ class ViewTests(unittest.TestCase):
             head = load_head(folder / "max3_s17.pt")
             pred = predict_groups(head, x[15:], all_triples())
             self.assertEqual((pred == y[15:, None]).sum().item(), best)
+
+    def test_curve_interval_keeps_the_first_best_epoch(self):
+        with tempfile.TemporaryDirectory() as d:
+            file = Path(d) / "history.csv"
+            file.write_text("run,epoch,train_loss,val_accuracy\n"
+                            "one,1,1.2,0.9\none,2,0.7,0.9\ntwo,1,0.5,0.8\n", encoding="utf-8")
+            rows = read_run(file, "one")
+            self.assertEqual(len(rows), 2)
+            with redirect_stdout(io.StringIO()) as output:
+                show_interval(rows, 2, 2)
+            self.assertIn("0.7000", output.getvalue())
+            self.assertNotIn("1.2000", output.getvalue())
+            self.assertTrue(output.getvalue().strip().endswith("1"))
+            with self.assertRaises(ValueError):
+                show_interval(rows, 0, 2)
+            with self.assertRaises(ValueError):
+                read_run(file, "absent")
 
 
 if __name__ == "__main__":

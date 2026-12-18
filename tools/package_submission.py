@@ -31,10 +31,10 @@ def collect(source: Path) -> list[Path]:
     return files
 
 
-def build(root: Path = ROOT, review: bool = False) -> Path:
+def build(root: Path = ROOT, review: bool = False, review_name: str = "v2") -> Path:
     source = root / "submission"
     files = [p for p in collect(source) if p != Path("SHA256SUMS.txt")]
-    filename = "ViewFusion_v2_review.zip" if review else "CS460_Final_Project.zip"
+    filename = f"ViewFusion_{review_name}_review.zip" if review else "CS460_Final_Project.zip"
     out = root / "dist" / filename
     out.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as temp:

@@ -11,8 +11,9 @@
 *.jpg binary
 *.pt binary
 *.npz binary
-runs/v1/*.csv -text
-runs/v1/*.json -text
-runs/v2/*.csv -text
-runs/v2/*.json -text
+# Preserve the exact Windows line endings from the original training and evaluation logs.
+runs/v1/*.csv -text whitespace=cr-at-eol
+runs/v1/*.json -text whitespace=cr-at-eol
+runs/v2/*.csv -text whitespace=cr-at-eol
+runs/v2/*.json -text whitespace=cr-at-eol
 samples/ids.csv text eol=lf

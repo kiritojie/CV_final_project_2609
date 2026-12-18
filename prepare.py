@@ -46,7 +46,12 @@ def check_archive():
 
 
 def load_views(sample_id):
-    image = cv2.imread(str(VIEWS / (sample_id + ".png")), cv2.IMREAD_GRAYSCALE)
+    # Windows 的 OpenCV 有时读不到中文路径。先让 Python 读文件，再解码图片。
+    path = VIEWS / (sample_id + ".png")
+    pixels = np.frombuffer(path.read_bytes(), dtype=np.uint8)
+    if not pixels.size:
+        raise ValueError(f"Empty image for {sample_id}")
+    image = cv2.imdecode(pixels, cv2.IMREAD_GRAYSCALE)
     if image is None or image.shape != (12 * SIZE, SIZE):
         raise ValueError(f"Missing or unreadable views for {sample_id}")
     return image.reshape(12, SIZE, SIZE)

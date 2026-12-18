@@ -2,6 +2,19 @@
 
 这份 v1 是 Codex 协助实现并运行的参考版本。先用已有结果看懂输入和输出，再亲自做一次小实验。保留自己的修改、运行名和观察记录。报告中按真实过程说明贡献。
 
+## 从一次权重更新看起
+
+已经有本机特征缓存时，在 PyCharm 直接运行 [learn_step.py](learn_step.py)。这个练习在 CPU 上重复 `max3_s17` 第一批样本的更新，不改动正式训练记录。它像一个简单的训练循环，每次只处理一批数据，方便单步看清每个变量。
+
+| 在哪里停下来 | 看什么 | 可以怎样解释 |
+|---|---|---|
+| `scores = model(views)` | 输入是 `[128, 3, 512]`，输出是 `[128, 10]` | 每批 128 件物体，每件从三个角度拍照。池化把三组特征合成一组，输出十个类别的分数。 |
+| `loss.backward()` 之后 | `weight.grad[0, 0]` 约为 0.18075，参数本身尚未更新 | 反向传播计算损失对参数的梯度。这个正梯度表示沿增大该权重的方向走一小步，会让当前损失上升。 |
+| `optimizer.step()` 之后 | 权重从约 −0.005812 变为 −0.006812 | AdamW 使用梯度的一阶、二阶矩和权重衰减更新参数。这里不能直接用学习率乘梯度来算。 |
+| 再跑一次 `model(views)` | 同一批数据的损失从约 2.3113 降到 2.0933 | 这批训练样本拟合得更好了。模型能否识别新物体要在留出数据上判断。 |
+
+手算一次池化。假设一件物体只有两张图，特征分别为 `[1, 4, 2]` 和 `[3, 2, 2]`。逐列取最大值得到 `[3, 4, 2]`，逐列取平均值得到 `[2, 3, 2]`。把每行扩展到 512 个数，原理相同。
+
 ## 先读这些函数
 
 | 难度 | 位置 | 要弄明白的事 | 自己实践 |
@@ -26,12 +39,27 @@
 $py = ".\.venv\Scripts\python.exe"
 & $py main.py --id desk_0205 --angles 0 30 60
 & $py main.py --id desk_0205 --angles 0 120 240
+& $py learn_step.py
 & $py test_viewfusion.py
 & $py train.py --quick --name my_first_run
 & $py plot.py --name my_first_run --loss-only
 ```
 
 短跑只用种子 17，训练单视角与三视角两个分类头，各 3 轮。原始记录在 `runs/my_first_run/history.csv`，图在 `runs/my_first_run/figures/loss.png`。这次练习没有用测试集做选模。短跑用来理解代码，正式报告中的完整实验需要按 [README](README.md) 复跑并更新相应证据。
+
+本机已经准备好数据，若没有更改数据、渲染或特征提取，可以从下面第一行开始完整训练。先选一个未用过的目录名。执行完后逐个查看新生成的文件，检查训练曲线和两个样例。
+
+```powershell
+& $py train.py --name my_study
+& $py evaluate.py --name my_study
+& $py followup.py --name my_study
+& $py sample.py --name my_study --save
+& $py sample.py --name my_study
+& $py tools/check_runs.py --name my_study --output configs/my_study.csv
+& $py plot.py --name my_study
+& $py main.py --name my_study --id desk_0205 --angles 0 120 240
+& $py main.py --name my_study --id table_0458 --angles 0 120 240
+```
 
 建议你亲自设计一组额外验证。例如先写下“如果三张照片每张间隔 60°，准确率会在哪个范围”的预期，然后自己实现 12 个起点的循环。固定一个训练好的三视角分类器，先用验证集比较。不要根据测试结果反复改角度。保留代码差异、命令、猜测和实际数据，即使猜错也有分析价值。
 

@@ -1,4 +1,5 @@
 * text=auto
+.gitattributes text eol=lf
 *.py text eol=lf
 *.md text eol=lf
 *.txt text eol=lf
@@ -10,4 +11,5 @@
 *.pt binary
 *.npz binary
 runs/v1/*.csv -text
+runs/v1/*.json -text
 samples/ids.csv text eol=lf

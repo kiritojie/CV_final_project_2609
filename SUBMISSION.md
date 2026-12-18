@@ -29,6 +29,8 @@ From the repository root, run the following command with Python 3.12. It uses on
 py -3.12 tools/package_submission.py
 ```
 
+While working on the draft, use `py -3.12 tools/package_submission.py --review` to save `dist/ViewFusion_v1_review.zip` separately. After personal training, replace the draft, logs, run settings, sample outputs, figures and contribution statement with your actual evidence before building the hand-in.
+
 The helper prints the file list, checks the archive and enforces a conservative limit of 50,000,000 bytes. A successful build replaces the local `dist/CS460_Final_Project.zip`. Both folders are ignored by Git. If the archive exceeds the limit, move large checkpoints or samples to an accessible download and update the instructor README before rebuilding.
 
 Before submitting, extract the ZIP in a fresh directory. Follow its own README to regenerate the curve from the raw log and reproduce the named prediction. Verify links without relying on the owner's signed-in session. Be ready to explain the weight update, an observed error and how it relates to the question.

@@ -21,7 +21,7 @@ Each point is a three-camera layout, averaged over three runs. The ring identifi
 | Fixed triple chosen on validation, max | 91.48 | 91.18 |
 | Twelve, max | 90.86 | 90.54 |
 
-The fixed triple (60°, 240°, 270°) uses the common orientation of ModelNet10 and may not transfer to objects facing arbitrary directions. Attention and mean pooling were close. When one view was blurred, the attention model assigned it 11.82% weight on average, down from 33.33%, and accuracy fell to 88.70%.
+The fixed triple (60°, 240°, 270°) uses the common orientation of ModelNet10 and may not transfer to objects facing arbitrary directions. Attention and mean pooling were close. When one view was blurred, the attention model assigned it 11.83% weight on average, down from 33.33%, and accuracy fell to 88.70%.
 
 ![Accuracy by view count and a follow-up that changes only the rotation of the square](runs/v1/figures/counts.png)
 
@@ -29,12 +29,26 @@ The fixed triple (60°, 240°, 270°) uses the common orientation of ModelNet10 
 
 ## Windows setup
 
-Use 64-bit Python 3.12 from this directory. These pinned packages were tested with an RTX 4060 Laptop GPU and a CUDA 13.0 compatible driver. The check in `check_env.py` requires CUDA. The example and saved-head replay also work on CPU. See the [PyTorch version table](https://pytorch.org/get-started/previous-versions/) for alternative builds.
+Use 64-bit Python 3.12 from this directory. Create an environment, then choose one of the two installations below.
 
 ```powershell
 py -3.12 -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install --upgrade pip
+```
+
+**CPU setup for checking predictions and figures.** This also works without an NVIDIA GPU.
+
+```powershell
+& $py -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1 torchvision==0.29.1
+& $py -m pip install numpy==2.5.5 opencv-python==5.1.0.95 numba==0.68.1 matplotlib==3.11.2 scikit-learn==1.10.0
+& $py -m pip check
+& $py test_viewfusion.py
+```
+
+**CUDA setup for the original training environment.** The v1 runs used an RTX 4060 Laptop GPU with a CUDA 13.0 compatible driver. The optional `check_env.py` requires CUDA. See the [PyTorch version table](https://pytorch.org/get-started/previous-versions/) for alternative builds.
+
+```powershell
 & $py -m pip install -r requirements-windows.txt
 & $py -m pip check
 & $py test_viewfusion.py
@@ -44,10 +58,13 @@ $py = ".\.venv\Scripts\python.exe"
 
 A fresh GitHub checkout includes the trainable heads and logs. Original CAD objects and their images stay out of Git. On the first run without `samples/features.pt`, the sample code retrieves the [official ModelNet10 ZIP](https://3dvision.princeton.edu/projects/2014/3DShapeNets/ModelNet10.zip) (473 MB) and [ResNet-18 weights](https://download.pytorch.org/models/resnet18-f37072fd.pth) (47 MB). The local instructor package includes the held-out feature inputs for offline checking. Use the same PowerShell session as above.
 
+If a download is interrupted, run `& $py tools/download_data.py` to fetch both files in resumable blocks and verify their SHA-256 digests. They belong at `data/ModelNet10.zip` and `data/torch/hub/checkpoints/resnet18-f37072fd.pth`.
+
 ```powershell
 & $py main.py
 & $py main.py --id desk_0205 --angles 0 30 60
 & $py sample.py
+& $py tools/check_runs.py
 & $py plot.py --loss-only --output output/curve_check
 ```
 
@@ -71,6 +88,7 @@ The scripts use paths relative to their own directory. Use a fresh run name. For
 & $py followup.py --name repeat
 & $py sample.py --name repeat --make-pack --save
 & $py sample.py --name repeat
+& $py tools/check_runs.py --name repeat --output configs/repeat.csv
 & $py plot.py --name repeat
 & $py demo.py --name repeat
 ```
@@ -79,6 +97,7 @@ The training script writes into a new folder, never replacing v1. Rebuild the lo
 
 ## Evidence and credits
 
+- The [per-run configuration index](configs/v1.csv) ties each run ID to its settings, selected epoch, checkpoint and SHA-256. For example, `max3_s17` means max pooling over three views, seed 17. Its first validation maximum was epoch 34. The [original configuration](runs/v1/config.json) records the shared settings and hashes of the training files.
 - [Run settings and source hashes](runs/v1/config.json), [training log](runs/v1/history.csv), [test metrics](runs/v1/scores.csv), [paired estimates](runs/v1/summary.json), [all camera triples](runs/v1/angles.csv) and [four-camera follow-up](runs/v1/followup.csv).
 - [Princeton ModelNet](https://modelnet.cs.princeton.edu/download.html) provides the CAD models for academic research. [Su et al.](https://openaccess.thecvf.com/content_iccv_2015/papers/Su_Multi-View_Convolutional_Neural_ICCV_2015_paper.pdf) and CS460 Lecture 13 motivated view pooling. The frozen backbone uses [torchvision ResNet-18 ImageNet-1K V1](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html). The study plan lists the method sources.
 - OpenAI Codex assisted with planning, generated the prototype code, ran the v1 training and evaluation commands, and produced the figures, documentation and checks. The v1 runs are an AI-assisted reference for study and independent replication. No personal rerun or student-authored implementation is claimed here.

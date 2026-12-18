@@ -1,5 +1,6 @@
 """Package only the curated instructor copy. No downloads or uploads."""
 
+import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -29,10 +30,11 @@ def collect(source: Path) -> list[Path]:
     return files
 
 
-def build(root: Path = ROOT) -> Path:
+def build(root: Path = ROOT, review: bool = False) -> Path:
     source = root / "submission"
     files = collect(source)
-    out = root / "dist" / "CS460_Final_Project.zip"
+    filename = "ViewFusion_v1_review.zip" if review else "CS460_Final_Project.zip"
+    out = root / "dist" / filename
     out.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as temp:
         draft = Path(temp) / out.name
@@ -53,7 +55,10 @@ def build(root: Path = ROOT) -> Path:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--review", action="store_true", help="Keep a draft separate from the hand-in")
+    args = parser.parse_args()
     try:
-        build()
+        build(review=args.review)
     except (OSError, ValueError) as error:
         raise SystemExit(f"Packaging stopped. {error}") from error

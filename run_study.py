@@ -37,19 +37,15 @@ def check_files():
     print("Matched archived data, weights and run files:", checked, flush=True)
 
 
-def train_new(balanced=False):
-    # 每次训练新建一个目录，保留旧的模型、曲线和原始日志。
-    if not (ROOT / "cache/v2/features.pt").is_file():
-        raise FileNotFoundError("Prepare the full features first. See the training steps in README.md.")
-    name = datetime.now().strftime("run_%Y%m%d_%H%M%S")
+def train_balanced(name):
+    run("balanced.py", "--name", name)
+    run("check_balanced.py", "--name", name, "--from-cache", "--save")
+    run("plot_balanced.py", "--name", name)
+    print("\nNew matched training log and validation results:", ROOT / "runs" / name)
+
+
+def train_new(name):
     print("Fresh training and validation:", name, flush=True)
-    if balanced:
-        name += "_balanced"
-        run("balanced.py", "--name", name)
-        run("check_balanced.py", "--name", name, "--from-cache", "--save")
-        run("plot_balanced.py", "--name", name)
-        print("\nNew matched training log and validation results:", ROOT / "runs" / name)
-        return
     run("train.py", "--name", name)
     run("tools/check_runs.py", "--name", name, "--source", "--output", f"configs/{name}.csv")
     run("plot.py", "--name", name, "--loss-only")
@@ -57,6 +53,34 @@ def train_new(balanced=False):
     run("desk_angles.py", "--name", name, "--save")
     run("tools/check_desks.py", "--name", name)
     print("\nNew training log and validation results:", ROOT / "runs" / name)
+
+
+def full_run(name):
+    # 两套实验用不同目录。只有原来的 35 轮实验进入测试集。
+    if not (ROOT / "cache/v2/blur.pt").is_file():
+        raise FileNotFoundError("Run features.py to prepare both the clean and the blurred views.")
+    matched = name + "_balanced"
+    train_new(name)
+    train_balanced(matched)
+    if not (ROOT / "samples/desk_val.pt").is_file():
+        run("desk_angles.py", "--name", name, "--make-pack")
+    run("desk_angles.py", "--name", name, "--from-pack")
+    run("check_balanced.py", "--name", matched, "--from-pack")
+    run("desk_demo.py", "--name", name, "--balanced", matched)
+
+    for script in ["evaluate.py", "followup.py", "rotation.py"]:
+        run(script, "--name", name)
+    # 保留已有样例包。第一次从原始数据运行时才建立样例。
+    make = [] if (ROOT / "samples/features24.pt").is_file() else ["--make-pack"]
+    run("sample.py", "--name", name, "--save", *make)
+    run("sample.py", "--name", name, "--from-images")
+    run("tools/check_results.py", "--name", name)
+    run("plot.py", "--name", name)
+    run("main.py", "--name", name, "--id", "desk_0205")
+    print("\nFull run verified. Main test results:", ROOT / "runs" / name / "summary.json")
+    print("Raw loss log:", ROOT / "runs" / name / "history.csv")
+    print("Validation-only study:", ROOT / "runs" / matched / "scores.csv")
+    print("Desk viewer:", ROOT / "demo_data" / f"Desks_{name}_{matched}.html")
 
 
 def check_saved():
@@ -108,8 +132,18 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--train", action="store_true", help="Repeat the 35-epoch training and validation")
     modes.add_argument("--balanced", action="store_true", help="Repeat the 36-epoch matched experiment")
+    modes.add_argument("--full", action="store_true", help="Repeat both studies and the original test protocol")
     args = parser.parse_args()
-    if args.train or args.balanced:
-        train_new(args.balanced)
+    if args.train or args.balanced or args.full:
+        if not (ROOT / "cache/v2/features.pt").is_file():
+            parser.error("Prepare the full features first. See the training steps in README.md.")
+        # 新建目录，保留旧的模型、曲线和原始日志。
+        name = datetime.now().strftime("run_%Y%m%d_%H%M%S")
+        if args.full:
+            full_run(name)
+        elif args.balanced:
+            train_balanced(name + "_balanced")
+        else:
+            train_new(name)
     else:
         check_saved()

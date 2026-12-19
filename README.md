@@ -105,11 +105,19 @@ Open `demo_data/ViewFusion_v2.html` locally. Choose a sample, change a camera or
 
 ### Train a new run
 
-Run `tools/download_data.py` first. Each full run needs a new name. The scripts below use `repeat`.
+After data preparation, `& $py run_study.py --full` runs both studies in one command. It needs the full data, original encoder, rendered views and feature caches. Starting on a new machine, run the following three commands first.
 
 ```powershell
+& $py tools/download_data.py
 & $py prepare.py --workers 8 --fresh
 & $py features.py
+```
+
+The full command creates two new time-stamped directories. The main run trains the 24 original heads, evaluates the original camera protocol on test, checks the PNG examples and draws five plots. The directory ending in `_balanced` contains the nine matched heads, validation results and two plots. Only the main run is evaluated on the test set. The command also prints the paths of the new log, test summary, matched scores and local desk viewer.
+
+To run the main experiment one script at a time after preparation, use a new name such as `repeat`.
+
+```powershell
 & $py train.py --name repeat
 & $py evaluate.py --name repeat
 & $py followup.py --name repeat

@@ -85,6 +85,14 @@ $py = ".\.venv\Scripts\python.exe"
 
 ## 个人复跑与证据
 
+**复现已经定好的完整实验。** 这台电脑的 `FinalProject` 目录保留了数据和训练环境。在该目录的 PowerShell 里执行下面一行。等到最后显示 `Full run verified`，再打开输出的 `history.csv`。它会生成两份新记录，主实验包含原测试协议，后缀为 `_balanced` 的对照只用验证集。需要尝试新想法时，用上面的验证命令。
+
+```powershell
+& .\.venv\Scripts\python.exe run_study.py --full
+```
+
+从自己这次运行的日志中找出 `max3_s17` 验证表现最好的一轮。对照上一轮、下一轮的损失与正确数，并观察例图中预测错误的位置。想理解每一步，可以按下面的逐条命令运行。
+
 用尚未占用的运行名，保留原始输出。现有本机特征可直接用于训练新分类头。如果改了渲染或划分，应在单独工作副本里从 [README](README.md) 的完整数据准备命令开始。命令中的 `my_run` 要始终相同。
 
 ```powershell

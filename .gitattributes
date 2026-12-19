@@ -16,4 +16,6 @@ runs/v1/*.csv -text whitespace=cr-at-eol
 runs/v1/*.json -text whitespace=cr-at-eol
 runs/v2/*.csv -text whitespace=cr-at-eol
 runs/v2/*.json -text whitespace=cr-at-eol
+runs/live_20261219_181754/history.csv -text whitespace=cr-at-eol
+runs/live_20261219_181754/config.json -text whitespace=cr-at-eol
 samples/ids.csv text eol=lf

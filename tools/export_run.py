@@ -20,6 +20,7 @@ def files_for_run(name):
         "train.py", "evaluate.py", "followup.py", "rotation.py", "sample.py", "plot.py",
         "demo.py", "demo_template.html", "practice.py", "read_log.py", "learn_step.py",
         "test_viewfusion.py", "check_env.py", "inspect_views.py", "tools/check_runs.py", "tools/check_results.py",
+        "desk_angles.py", "tools/check_desks.py",
         "tools/download_data.py", "requirements-windows.txt", "experiment.json", "PROTOCOL.md",
         "cache/v2/audit.json", "cache/v2/split.csv", "cache/v2/pairs.csv",
         "samples/ids.csv", "samples/features24.pt", f"configs/{name}.csv",
@@ -43,6 +44,9 @@ def files_for_run(name):
         paths.append(folder / file)
     for plot in ["loss", "angles", "confusion", "counts", "rotation"]:
         paths.append(folder / "figures" / (plot + ".png"))
+    if (ROOT / folder / "desk_predictions.csv").is_file():
+        paths.extend([folder / "desk_predictions.csv", folder / "desk_totals.csv",
+                      Path("samples/desk_val.pt")])
     return paths
 
 
@@ -72,6 +76,10 @@ def export(name, report, readme):
         for command in [["tools/check_runs.py", "--source"], ["tools/check_results.py"], ["sample.py"]]:
             subprocess.run([sys.executable, "-B", *command, "--name", name],
                            cwd=folder, env=env, check=True)
+        if (folder / "samples/desk_val.pt").is_file():
+            for command in [["tools/check_desks.py"], ["desk_angles.py", "--from-pack"]]:
+                subprocess.run([sys.executable, "-B", *command, "--name", name],
+                               cwd=folder, env=env, check=True)
         archive = build(Path(temp), review=True, review_name=name)
         archive.replace(output)
     print("Review archive:", output.name)

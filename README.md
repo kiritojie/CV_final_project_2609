@@ -4,9 +4,13 @@ With three views of an object, should a classifier see three nearby angles or th
 
 [Study plan and changes](PROTOCOL.md) · [中文代码导读与练习](LEARN.md) · [Training log](runs/v2/history.csv) · [Run index](configs/v2.csv) · [Hand-in checklist](SUBMISSION.md)
 
-> **Use v2 for all results.** In v1, `table_0194` and `table_0397` were in different splits. Rotating the sequence by 180° made all twelve images identical. The revised split screens rotations, reflections and near matches before training. The v1 files remain for audit. The new camera experiments reuse the same test objects and are exploratory.
+> **Use v2 for the test results.** In v1, `table_0194` and `table_0397` were in different splits. Rotating the sequence by 180° made all twelve images identical. The revised split screens rotations, reflections and near matches before training. The v1 files remain for audit. The new camera experiments reuse the same test objects and are exploratory.
 
 ![The comparison on the original and shifted grids with paired intervals](runs/v2/figures/rotation.png)
+
+### What if two cameras face opposite sides?
+
+The [desk experiment](experiments/desk_angles/README.md) keeps two views at 0° and 60° and moves a third from 30° to 180°. On the 19 validation desks, this cost one correct desk at the fixed start. After averaging over twelve starts, recall rose from 85.53% to 87.72%. Even spacing reached 88.16%. These are exploratory validation results. The [repeat training run](runs/live_20261219_181754/history.csv) reproduced all 24 v2 heads with the same seeds.
 
 ## What changed when the cameras moved?
 

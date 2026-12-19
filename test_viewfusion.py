@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 import torch
 
+from desk_angles import ANGLES, count_desks, save_or_check
 from evaluate import paired_interval
 from inspect_views import count_cases
 from main import angle_indices
@@ -27,6 +28,7 @@ from rotation import rotations
 from sample import compare_rows, read_sheet, write_sheet
 from split_groups import best_overlap, make_groups, possible_matches
 from train import random_views, run_one
+from tools.check_desks import paired_results
 
 
 class ViewTests(unittest.TestCase):
@@ -120,6 +122,42 @@ class ViewTests(unittest.TestCase):
         for angles in [[0, 0, 30], [15, 135, 255]]:
             with self.assertRaises(ValueError):
                 make_layouts(angles)
+
+    def test_one_camera_changes_and_two_stay(self):
+        close = make_layouts(ANGLES["adjacent"])
+        opposite = make_layouts(ANGLES["opposite"])
+        for start, (a, b) in enumerate(zip(close, opposite)):
+            self.assertEqual(set(a) & set(b), {start, (start + 2) % 12})
+            self.assertEqual(set(b) - set(a), {(start + 6) % 12})
+        self.assertEqual(opposite[-1], [11, 1, 5])
+
+    def test_desk_pairing_keeps_repeated_views_together(self):
+        rows = []
+        for layout, angles in ANGLES.items():
+            for group in make_layouts(angles):
+                a, b, c = [i * 30 for i in group]
+                label = "table" if layout == "opposite" and a == 0 else "desk"
+                rows.append(dict(id="desk_x", seed=7, start=a, layout=layout, a=a, b=b, c=c,
+                                 truth="desk", prediction=label))
+        totals, swaps = paired_results(rows, [7], ["desk_x"])
+        self.assertEqual(totals["fixed", "desk_x"]["opposite"], 0)
+        self.assertEqual(totals["rotated", "desk_x"]["opposite"], 11)
+        self.assertEqual(swaps[True, False], 1)
+        self.assertEqual(count_desks(rows), [dict(id="desk_x", trials=12,
+                                                  adjacent=12, opposite=11, uniform=12)])
+        for bad in [rows[:-1], rows + [rows[0]], [dict(rows[0], c=90)] + rows[1:],
+                    rows[:-1] + [dict(rows[-1], prediction="chair")]]:
+            with self.assertRaises(ValueError):
+                paired_results(bad, [7], ["desk_x"])
+
+    def test_desk_results_cannot_overwrite_the_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            csv_path = Path(directory) / "scores.csv"
+            save_or_check(csv_path, [dict(score=3)], True)
+            before = csv_path.read_bytes()
+            with self.assertRaises(ValueError):
+                save_or_check(csv_path, [dict(score=2)], True)
+            self.assertEqual(csv_path.read_bytes(), before)
 
     def test_pack_preserves_pixels_and_order(self):
         rng = np.random.default_rng(460)

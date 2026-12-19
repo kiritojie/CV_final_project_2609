@@ -20,12 +20,16 @@ def files_for_run(name):
         "train.py", "evaluate.py", "followup.py", "rotation.py", "sample.py", "plot.py",
         "demo.py", "demo_template.html", "practice.py", "read_log.py", "learn_step.py",
         "test_viewfusion.py", "check_env.py", "inspect_views.py", "tools/check_runs.py", "tools/check_results.py",
-        "desk_angles.py", "tools/check_desks.py",
+        "desk_angles.py", "tools/check_desks.py", "offline_encoder.py", "balanced.py", "check_balanced.py",
         "tools/download_data.py", "requirements-windows.txt", "experiment.json", "PROTOCOL.md",
         "cache/v2/audit.json", "cache/v2/split.csv", "cache/v2/pairs.csv",
         "samples/ids.csv", "samples/features24.pt", f"configs/{name}.csv",
     ]
     paths = [Path(f) for f in files]
+    for filename in ["image_hashes.csv", "first_batch.pt"]:
+        path = Path("samples") / filename
+        if (ROOT / path).is_file():
+            paths.append(path)
     with (ROOT / "samples/ids.csv").open(encoding="utf-8") as f:
         for row in csv.DictReader(f):
             paths.append(Path("samples/images") / (row["id"] + ".png"))
@@ -50,7 +54,19 @@ def files_for_run(name):
     return paths
 
 
-def export(name, report, readme):
+def files_for_balanced(name):
+    if Path(name).name != name or name in ("", ".", ".."):
+        raise ValueError("Choose one matched experiment under runs/")
+    folder = Path("runs") / name
+    files = ["config.json", "history.csv", "scores.csv", "paired.csv", "checkpoints.csv",
+             "validation.npz", "figures/layouts.png", "figures/gains.png"]
+    for layout in ["adjacent", "opposite", "uniform"]:
+        for seed in [17, 42, 73]:
+            files.append(f"{layout}_s{seed}.pt")
+    return [Path("plot_balanced.py")] + [folder / f for f in files]
+
+
+def export(name, report, readme, offline_images=False, balanced=None):
     if Path(name).name != name or name in ("", ".", ".."):
         raise ValueError("Choose a single directory inside runs/")
     if report.suffix.lower() != ".pdf" or not report.read_bytes().startswith(b"%PDF-"):
@@ -60,7 +76,15 @@ def export(name, report, readme):
     with TemporaryDirectory(dir=output.parent) as temp:
         folder = Path(temp) / "submission"
         folder.mkdir()
-        for path in files_for_run(name):
+        files = files_for_run(name)
+        if offline_images:
+            encoder = Path("samples/resnet18_features.pt")
+            if not (ROOT / encoder).is_file():
+                raise FileNotFoundError("Run offline_encoder.py before exporting with --offline-images")
+            files.append(encoder)
+        if balanced:
+            files.extend(files_for_balanced(balanced))
+        for path in files:
             src = ROOT / path
             if path.is_absolute() or ".." in path.parts or not src.resolve().is_relative_to(ROOT):
                 raise ValueError(f"Unexpected file outside the project: {path}")
@@ -73,13 +97,21 @@ def export(name, report, readme):
         # 在独立目录里检查，防止程序意外读到其它运行的权重或缓存。
         env = os.environ.copy()
         env["NUMBA_CACHE_DIR"] = str(Path(temp) / "numba")
-        for command in [["tools/check_runs.py", "--source"], ["tools/check_results.py"], ["sample.py"]]:
+        commands = [["tools/check_runs.py", "--source"], ["tools/check_results.py"], ["sample.py"]]
+        if offline_images:
+            commands.append(["sample.py", "--from-images"])
+        for command in commands:
             subprocess.run([sys.executable, "-B", *command, "--name", name],
                            cwd=folder, env=env, check=True)
         if (folder / "samples/desk_val.pt").is_file():
             for command in [["tools/check_desks.py"], ["desk_angles.py", "--from-pack"]]:
                 subprocess.run([sys.executable, "-B", *command, "--name", name],
                                cwd=folder, env=env, check=True)
+        if balanced:
+            command = ["check_balanced.py", "--name", balanced]
+            if (folder / "samples/desk_val.pt").is_file():
+                command.append("--from-pack")
+            subprocess.run([sys.executable, "-B", *command], cwd=folder, env=env, check=True)
         archive = build(Path(temp), review=True, review_name=name)
         archive.replace(output)
     print("Review archive:", output.name)
@@ -90,5 +122,7 @@ if __name__ == "__main__":
     parser.add_argument("--name", required=True, help="Full run folder under runs/")
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--readme", type=Path, required=True)
+    parser.add_argument("--offline-images", action="store_true", help="Include the local ResNet-18 feature encoder")
+    parser.add_argument("--balanced", help="Also include a named matched validation experiment")
     args = parser.parse_args()
-    export(args.name, args.report, args.readme)
+    export(args.name, args.report, args.readme, args.offline_images, args.balanced)

@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import math
 from zipfile import ZipFile
 
@@ -9,13 +10,15 @@ import cv2
 import numpy as np
 import torch
 
-from features import encode, load_encoder, load_features
+from features import encode, load_features
 from model import load_head, save_torch
+from offline_encoder import sample_encoder
 from prepare import ARCHIVE, CACHE, CLASSES, REFERENCE, ROOT, check_archive, load_views, read_mesh
 from render import SIZE, render
 
 SAMPLES = ROOT / "samples"
 PACK = SAMPLES / "features24.pt"
+IMAGE_INDEX = SAMPLES / "image_hashes.csv"
 SAMPLE_ANGLES = range(0, 360, 15)
 SETTINGS = [
     ("max1", [0]),
@@ -41,13 +44,51 @@ def write_sheet(path, images):
 
 
 def read_sheet(path):
-    sheet = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_GRAYSCALE)
+    raw = path.read_bytes()
+    if not raw:
+        raise ValueError(f"Empty image: {path.name}")
+    sheet = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_GRAYSCALE)
     if sheet is None or sheet.shape != (4*SIZE, 6*SIZE):
         raise ValueError(f"Expected a 6 by 4 sheet of {SIZE}-pixel views in {path.name}")
     images = []
     for row in np.vsplit(sheet, 4):
         images.extend(np.hsplit(row, 6))
     return np.stack(images)
+
+
+def keep_sheet(path, images):
+    if not path.exists():
+        write_sheet(path, images)
+    elif not np.array_equal(read_sheet(path), images):
+        raise ValueError(f"{path.name} differs from its CAD render. Original file kept.")
+
+
+def read_images():
+    # 即使用离线特征，也先确认压缩包里的样本图与原始 24 个视角一致。
+    rows = sample_rows()
+    if IMAGE_INDEX.exists():
+        with IMAGE_INDEX.open(encoding="utf-8") as file:
+            checks = list(csv.DictReader(file))
+        if [(r["id"], r["label"]) for r in checks] != [(r["id"], r["label"]) for r in rows]:
+            raise ValueError("The image index and sample IDs or labels disagree")
+    else:
+        checks = None
+    images = []
+    for i, row in enumerate(rows):
+        obj = row["id"]
+        array = read_sheet(SAMPLES / "images" / (obj + ".png"))
+        if checks is not None and hashlib.sha256(array).hexdigest() != checks[i]["pixels_sha256"]:
+            raise ValueError(f"Check the pixels or view order in {obj}.png")
+        images.append(array)
+    return images
+
+
+def index_images(rows, images):
+    with IMAGE_INDEX.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["id", "label", "pixels_sha256"])
+        for row, array in zip(rows, images, strict=True):
+            writer.writerow([row["id"], row["label"], hashlib.sha256(array).hexdigest()])
 
 
 def save_pack():
@@ -57,7 +98,7 @@ def save_pack():
         raise ValueError("Run rotation.py again with the current feature cache.")
     folder = SAMPLES / "images"
     folder.mkdir(exist_ok=True)
-    ids, features = [], []
+    ids, features, sheets = [], [], []
     with ZipFile(ARCHIVE) as archive:
         for row in sample_rows():
             sample_id = row["id"]
@@ -75,35 +116,44 @@ def save_pack():
             images[::2] = load_views(sample_id)
             raw = read_mesh(archive, f"ModelNet10/{row['label']}/test/{sample_id}.off")
             images[1::2] = render(raw, range(15, 360, 30))
-            write_sheet(folder / (sample_id + ".png"), images)
+            keep_sheet(folder / (sample_id + ".png"), images)
+            sheets.append(images)
+    if not IMAGE_INDEX.exists():
+        index_images(sample_rows(), sheets)
+    read_images()
     save_torch({"ids": ids, "features": torch.stack(features)}, PACK)
 
 
 def from_images():
-    encoder = load_encoder("cuda" if torch.cuda.is_available() else "cpu")
-    features = []
-    for row in sample_rows():
-        images = read_sheet(SAMPLES / "images" / (row["id"] + ".png"))
-        features.append(encode(encoder, images))
-    return torch.stack(features)
+    sheets = read_images()
+    encoder = sample_encoder("cuda" if torch.cuda.is_available() else "cpu")
+    return torch.stack([encode(encoder, images) for images in sheets])
 
 
 def from_cad():
     check_archive()
     folder = SAMPLES / "images"
     folder.mkdir(exist_ok=True)
-    encoder = load_encoder("cuda" if torch.cuda.is_available() else "cpu")
+    encoder = sample_encoder("cuda" if torch.cuda.is_available() else "cpu")
     features = []
+    sheets = []
     with ZipFile(ARCHIVE) as archive:
         for row in sample_rows():
             path = f"ModelNet10/{row['label']}/test/{row['id']}.off"
             images = render(read_mesh(archive, path), SAMPLE_ANGLES)
-            write_sheet(folder / (row["id"] + ".png"), images)
+            path = folder / (row["id"] + ".png")
+            keep_sheet(path, images)
+            sheets.append(images)
             features.append(encode(encoder, images))
+    if not IMAGE_INDEX.exists():
+        index_images(sample_rows(), sheets)
+    read_images()
     return torch.stack(features)
 
 
 def load_pack():
+    if IMAGE_INDEX.is_file() and PACK.is_file():
+        read_images()
     if not PACK.exists():
         have_images = all((SAMPLES / "images" / (r["id"] + ".png")).exists() for r in sample_rows())
         features = from_images() if have_images else from_cad()
@@ -111,8 +161,9 @@ def load_pack():
     data = torch.load(PACK, map_location="cpu", weights_only=True)
     if data["ids"] != [r["id"] for r in sample_rows()]:
         raise ValueError("Sample order differs from the saved pack")
-    if data["features"].shape != (len(data["ids"]), 24, 512):
-        raise ValueError("Expected 24 feature vectors per sample")
+    if (data["features"].shape != (len(data["ids"]), 24, 512)
+            or not torch.isfinite(data["features"]).all()):
+        raise ValueError("Expected 24 finite feature vectors per sample")
     return data["features"]
 
 
@@ -168,6 +219,13 @@ def replay(name=REFERENCE, source="features", save=False):
         features = from_images()
     else:
         features = load_pack()
+    if source != "features" and PACK.is_file():
+        reference = load_pack()
+        error = (features - reference).abs().amax(dim=(1, 2))
+        if not torch.isfinite(error).all() or error.max() > 0.0001:
+            obj = sample_rows()[int(error.argmax())]["id"]
+            raise ValueError(f"Image features do not match the saved pack for {obj}")
+        print(f"Matched all {len(features)*24} views, maximum feature difference {error.max():.7f}.")
     rows = predict(folder, features)
     expected = folder / "sample_predictions.csv"
     if save:
@@ -194,6 +252,8 @@ if __name__ == "__main__":
     parser.set_defaults(source="features")
     parser.add_argument("--save", action="store_true", help="Write reference predictions for this run")
     args = parser.parse_args()
+    if args.save and (ROOT / "runs" / args.name / "sample_predictions.csv").exists():
+        parser.error("Results exist. Omit --save to verify without replacing them.")
     if args.make_pack:
         save_pack()
     replay(args.name, args.source, args.save)

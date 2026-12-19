@@ -1,0 +1,42 @@
+{
+  "seeds": [
+    17,
+    42,
+    73
+  ],
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "weight_decay": 0.01,
+  "layouts": {
+    "adjacent": [
+      0,
+      30,
+      60
+    ],
+    "opposite": [
+      0,
+      60,
+      180
+    ],
+    "uniform": [
+      0,
+      120,
+      240
+    ]
+  },
+  "epochs": 36,
+  "blocks": 3,
+  "views_per_epoch": 3,
+  "selection": "last",
+  "encoder": "resnet18-imagenet1k-v1-fp32",
+  "split_sha256": "5797c74223d3e024365e092d85b48c2726fd9aac2744031ab9e0dd546d9e6f8e",
+  "device": "cuda",
+  "sources": {
+    "balanced.py": "eff0c6e54fea336999261800a3b7e3f5928a90034701615e37893c1f1998458c",
+    "model.py": "cedf7963722a103cc88939c39da5695cee6598016c3d5c2628998e008a004a1c",
+    "features.py": "654426c631999f7b9118587112d1ad6d3f4861337bc462e35ecdf5368500cb52",
+    "prepare.py": "d5a8a65f6750922aa59d61720fdf36ce2b0489cf7bb2c450305ac53d365fb815",
+    "practice.py": "9d2b7de31269235d52ba1e8ad32f8afaaabfc4f3abebbf1cff34249a9cd15fd8",
+    "desk_angles.py": "21aca9a54afd8b7738f97bb26a1211ce07fb335a17a5effa512cbbf1e507112d"
+  }
+}

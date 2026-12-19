@@ -7,8 +7,9 @@ import cv2
 import numpy as np
 import torch
 
-from features import encode, load_encoder
+from features import encode
 from model import load_head
+from offline_encoder import sample_encoder
 from prepare import ROOT, CLASSES, REFERENCE
 from render import SIZE
 from sample import load_pack, read_sheet, sample_rows
@@ -24,14 +25,17 @@ def angle_indices(angles):
 
 def read_input(path, angles):
     """接受一张 224 × 224 灰度图，或者一张含 24 个视角的样例图。"""
-    image = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_GRAYSCALE)
+    raw = path.read_bytes()
+    if not raw:
+        raise ValueError(f"Empty image: {path.name}")
+    image = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_GRAYSCALE)
     if image is None:
         raise ValueError("Cannot decode this image")
     if image.shape == (SIZE, SIZE):
         images = image[None, :, :]
     else:
         images = read_sheet(path)[angle_indices(angles)]
-    encoder = load_encoder("cpu")
+    encoder = sample_encoder("cpu")
     return encode(encoder, images)
 
 

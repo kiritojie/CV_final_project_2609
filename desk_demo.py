@@ -6,13 +6,31 @@ import csv
 import json
 
 import cv2
+import numpy as np
 
 from desk_angles import ANGLES
-from prepare import ROOT, load_views
+from prepare import CLASSES, ROOT, load_views
 from tools.check_desks import check
 
 
-def build(name):
+def add_experiment(data, config, other):
+    folder = ROOT / "runs" / other
+    settings = json.loads((folder / "config.json").read_text())
+    if settings["split_sha256"] != config["split_sha256"] or settings["layouts"] != ANGLES:
+        raise ValueError("The training layouts or split do not match")
+    with np.load(folder / "validation.npz") as saved:
+        np.testing.assert_array_equal(saved["seeds"], data["seeds"])
+        np.testing.assert_array_equal(saved["layouts"], list(ANGLES))
+        mask = saved["labels"] == CLASSES.index("desk")
+        names = saved["ids"][mask]
+        np.testing.assert_array_equal(names, list(data["desks"]))
+        pred = saved["predictions"][:, :, :, mask, :]
+        for i, obj in enumerate(names):
+            data["desks"][obj]["balanced"] = pred[:, :, :, i, :].tolist()
+    data.update(balanced=other, classes=CLASSES)
+
+
+def build(name, other=None):
     check(name)
     folder = ROOT / "runs" / name
     config = json.loads((folder / "config.json").read_text())
@@ -32,8 +50,11 @@ def build(name):
             desks[obj]["predictions"][key] = row["prediction"]
 
     data = dict(name=name, desks=desks, angles=ANGLES, seeds=config["seeds"])
+    if other:
+        add_experiment(data, config, other)
     template = (ROOT / "desk_template.html").read_text(encoding="utf-8")
-    output = ROOT / "demo_data" / f"Desks_{name}.html"
+    suffix = "_" + other if other else ""
+    output = ROOT / "demo_data" / f"Desks_{name}{suffix}.html"
     output.parent.mkdir(exist_ok=True)
     payload = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
     output.write_text(template.replace("/*DATA*/null", payload), encoding="utf-8")
@@ -43,4 +64,6 @@ def build(name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True)
-    build(parser.parse_args().name)
+    parser.add_argument("--balanced", help="Optional second run with matched image counts")
+    args = parser.parse_args()
+    build(args.name, args.balanced)

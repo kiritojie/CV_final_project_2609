@@ -42,20 +42,34 @@ def check_runs(name, source=False):
         if not 0 <= correct <= total or total == 0 or correct / total != float(row["val_accuracy"]):
             raise ValueError(f"Invalid validation counts in {row['run']}")
     index = []
+    val_objects = None
+    split = ROOT / "cache/v2/split.csv"
+    if split.is_file() and "split_rule" in config:
+        if hashlib.sha256(split.read_bytes()).hexdigest() != config["split_sha256"]:
+            raise ValueError("The local split differs from the training record")
+        with split.open(encoding="utf-8") as f:
+            val_objects = sum(r["split"] == "val" for r in csv.DictReader(f))
     epochs = list(range(1, config["epochs"] + 1))
     for method in config["models"]:
+        views = int("".join(c for c in method if c.isdigit()))
+        groups = math.comb(12, 3) if views == 3 else 12 // views
         for seed in config["seeds"]:
             run = f"{method}_s{seed}"
             history = [r for r in rows if r["run"] == run]
             if [int(r["epoch"]) for r in history] != epochs:
                 raise ValueError(f"Check epoch sequence for {run}")
+            if val_objects is None:
+                val_objects = int(history[0]["total"]) // groups
+            if any(int(r["total"]) != val_objects * groups for r in history):
+                raise ValueError(f"Inconsistent number of validation decisions in {run}")
 
             # max returns the first row on a tie, just like the training loop.
             best = max(history, key=lambda row: int(row["correct"]))
             file = folder / (run + ".pt")
             head = torch.load(file, map_location="cpu", weights_only=True)
             if (head["run"] != run or head["epoch"] != int(best["epoch"])
-                    or head["pooling"] + str(head["views"]) != method):
+                    or head["pooling"] + str(head["views"]) != method
+                    or any(not torch.isfinite(w).all() for w in head["weights"].values())):
                 raise ValueError(f"Check selected checkpoint for {run}")
             index.append(dict(run=run, model=method, seed=seed, epochs=config["epochs"],
                               batch_size=config["batch_size"], lr=config["learning_rate"],

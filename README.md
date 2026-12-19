@@ -12,6 +12,10 @@ With three views of an object, should a classifier see three nearby angles or th
 
 The [desk experiment](experiments/desk_angles/README.md) keeps two views at 0° and 60° and moves a third from 30° to 180°. On the 19 validation desks, this cost one correct desk at the fixed start. After averaging over twelve starts, recall rose from 85.53% to 87.72%. Even spacing reached 88.16%. These are exploratory validation results. The [repeat training run](runs/live_20261219_181754/history.csv) reproduced all 24 v2 heads with the same seeds.
 
+### Does it matter which views the classifier sees together?
+
+The [matched training study](experiments/balanced36/README.md) gives each training image exactly nine appearances. Only the way views are grouped and scheduled changes. With adjacent training, uniform views led adjacent views by 0.39 percentage points on the 352 validation objects. With uniform training, the difference grew to 1.25 points. Most of this change came from a drop on adjacent views. The study uses nine new heads and the same validation objects. Its scores are exploratory.
+
 ## What changed when the cameras moved?
 
 One grayscale image is the baseline. For three images, a frozen ResNet-18 produces three 512-dimensional vectors. Max pooling keeps the largest value in each position. A linear layer predicts one of ten categories. For the main comparison, only the angles change. No vote across camera starts is used to make a prediction.
@@ -28,6 +32,7 @@ One grayscale image is the baseline. For three images, a frozen ResNet-18 produc
 
 - **Primary estimate.** For each object, average correctness over camera starts and seeds 17, 42 and 73. Subtract adjacent from evenly spaced. The mean difference is **+1.39 percentage points**. The paired 95% bootstrap interval is **+0.86 to +1.93**, resampling 882 silhouette groups together with all their members. The difference was positive on 166 objects, negative on 69 and zero on 673. The interval holds the trained models fixed.
 - **Does a single layout transfer?** The validation choice (60°, 90°, 240°) scored 91.04% on test at that orientation and 90.10% averaged over rotations. Wider spacing helped desks most, while tables and night stands had a small decrease in recall.
+- **Sensitivity to repeated shapes.** Giving each silhouette group equal weight produced +1.41 points. Removing the 94 test objects in groups that also contained excluded training IDs left 814 test objects and a gain of +1.43 points (95% interval +0.87 to +2.00). The main estimate retains all 908.
 - **New views of the same objects.** Re-rendering each camera 15° farther around the object gave 88.71% adjacent and 91.02% evenly spaced. The gain increased by 0.92 points. This result mainly reflects lower accuracy for adjacent views. It gives no evidence about new categories or real photographs.
 - **Why did four views dip?** Holding the four-view heads fixed, rotating a camera square from 0° to 45° changed accuracy from 82.34% to 92.51%. These are two orientations from an exploratory check. The experiment cannot establish that adding one camera hurts.
 
@@ -60,7 +65,7 @@ For the **CUDA** environment used for training on an RTX 4060 Laptop GPU, use `&
 
 ### Check the results without downloading data
 
-After installing the packages, `& $py run_study.py` checks both recorded training runs, recomputes the main comparisons from saved predictions, checks the validation desk tables and redraws the loss curve. It also replays any local feature packs it finds. The public checkout omits these packs. The individual commands for v2 are below.
+After installing the packages, `& $py run_study.py` checks the two 35-epoch records and the matched 36-epoch study. It recomputes the camera comparisons, checks the desk tables and writes seven plots to `output/curve_check/`. It also replays local feature packs and PNG sheets when available. The public checkout omits the packs, images and pretrained encoder. The individual commands for v2 are below.
 
 ```powershell
 & $py -m pip check
@@ -91,6 +96,8 @@ A public checkout has the exact [test IDs and labels](samples/ids.csv). To obtai
 ```
 
 On a fresh checkout `sample.py` renders the ten named objects and caches their features. It verifies 100 labels and scores against [sample_predictions.csv](runs/v2/sample_predictions.csv), allowing 0.0001 absolute score error. `--from-images` uses the PNG sheets and `--from-cad` renders them again. Each sheet has four rows of six grayscale images, starting at 0° and stepping by 15°. A single 224 × 224 input to `main.py --image` uses `max1_s17`.
+
+The [image index](samples/image_hashes.csv) records the pixel order of each sheet. Both cached replay and PNG replay check those pixels. For offline PNG inference after downloading the weights, run `& $py offline_encoder.py`. This saves the original feature layers in `samples/resnet18_features.pt` and verifies each of the 120 tensors against the ImageNet checkpoint. `sample.py --from-images` also compares all 240 feature vectors with the cached values when available.
 
 For `desk_0205` the true class is desk. With `max3_s17.pt`, (0°, 120°, 240°) gives **desk 77.3%**. Switching to (0°, 30°, 60°) gives **night_stand 68.5%**. Turning the evenly spaced cameras by 15° gives **night_stand 58.3%**. These are top softmax scores.
 
@@ -129,12 +136,16 @@ With the full features already in place, `& $py run_study.py --train` trains all
 & $py learn_step.py --make-pack
 & $py learn_step.py --from-pack
 & $py desk_angles.py --name live_20261219_181754 --make-pack
-& $py desk_demo.py --name live_20261219_181754
+& $py desk_demo.py --name live_20261219_181754 --balanced balanced36
 ```
 
-The first two commands trace the first update of a freshly initialized `max3_s17` on CPU. The 128 training objects and their chosen images match the sampler in `train.py`. The resulting model stays in memory. The desk viewer uses local rendered images. Open `demo_data/Desks_live_20261219_181754.html` to compare pictures, seeds and camera starts. Choose 中文 for Chinese labels.
+The first two commands trace the first update of a freshly initialized `max3_s17` on CPU. The 128 training objects and their chosen images match the sampler in `train.py`. The resulting model stays in memory. The desk viewer uses local rendered images. Open `demo_data/Desks_live_20261219_181754_balanced36.html` to compare pictures, seeds and camera starts. Choose 中文 for Chinese labels.
+
+Use `& $py run_study.py --balanced` to train the nine matched heads in their own directory. The viewer lets you switch training policies and find examples where the opposite and uniform layouts disagree on correctness.
 
 ## Reproduction notes
+
+A clean rebuild from the CAD archive and official ResNet weights reproduced all 4,899 object records, image digests, groups, features and both training schedules. A separate replay from the verified feature caches matched all 46 files of the original v2 result folder, including results for the independently rendered 15° grid, both sets of predictions and the plots.
 
 The Windows path check exposed two issues. OpenCV could fail to open an existing training PNG inside a Chinese-named directory. The loader now reads bytes with Python before decoding. PyTorch also used different internal archive names when saving tensors to certain paths. Writing through an open file keeps the archive layout consistent.
 

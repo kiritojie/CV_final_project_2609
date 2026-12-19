@@ -15,21 +15,24 @@ import cv2
 import numpy as np
 import torch
 
+from balanced import camera_indices, schedule
+from check_balanced import check_predictions, paired_totals
 from desk_angles import ANGLES, count_desks, save_or_check
 from evaluate import paired_interval
 from inspect_views import count_cases
 from learn_step import first_batch
-from main import angle_indices
+from main import angle_indices, read_input
 from model import ViewClassifier, adjacent_views, all_triples, load_head, predict_groups, save_torch, spaced_views
 from practice import make_layouts
 from prepare import load_views, make_split, read_mesh, render_objects, rotation_key
 from read_log import read_run, show_interval
 from render import SIZE, camera, draw_triangles
 from rotation import rotations
-from sample import compare_rows, read_sheet, write_sheet
+from sample import compare_rows, index_images, keep_sheet, load_pack, read_sheet, write_sheet
 from split_groups import best_overlap, make_groups, possible_matches
 from train import random_views, run_one
 from tools.check_desks import paired_results
+from tools.check_results import check_score
 
 
 class ViewTests(unittest.TestCase):
@@ -132,6 +135,64 @@ class ViewTests(unittest.TestCase):
             self.assertEqual(set(b) - set(a), {(start + 6) % 12})
         self.assertEqual(opposite[-1], [11, 1, 5])
 
+    def test_training_exposes_every_camera_nine_times(self):
+        n = 13
+        starts, orders = schedule(n, 17)
+        repeat, same_order = schedule(n, 17)
+        self.assertTrue(torch.equal(starts, repeat) and torch.equal(orders, same_order))
+        self.assertFalse(torch.equal(starts, schedule(n, 42)[0]))
+        for order in orders:
+            self.assertEqual(sorted(order.tolist()), list(range(n)))
+        for angles in ANGLES.values():
+            use = camera_indices(starts, angles)
+            self.assertEqual(use.shape, (36, n, 3))
+            expected = (starts[:, :, None] + torch.tensor(angles) // 30) % 12
+            self.assertTrue(torch.equal(use, expected))
+            for i in range(n):
+                self.assertEqual(torch.bincount(use[:, i].flatten()).tolist(), [9] * 12)
+                for block in use.split(12):
+                    self.assertEqual(torch.bincount(block[:, i].flatten()).tolist(), [3] * 12)
+
+    def test_balanced_pairs_keep_each_object_together(self):
+        # 三张书桌的变化为 +1、0、-1。复制起点不能让区间变窄。
+        hit = np.zeros((3, 3, 3, 3, 1), dtype=bool)
+        hit[:, :, 2, 0] = True
+        hit[:, :, 0, 2] = True
+        desk = np.ones(3, dtype=bool)
+        once = paired_totals(hit, desk)
+        repeated = paired_totals(np.repeat(hit, 12, axis=-1), desk)
+        self.assertEqual(once, repeated)
+        self.assertEqual([once[0][k] for k in ["higher", "equal", "lower"]], [1, 1, 1])
+        self.assertEqual(float(once[3]["mean_pp"]), 0)
+
+    def test_uniform_score_and_f1_have_separate_checks(self):
+        truth = np.arange(10)
+        pred = truth.reshape(-1, 1)
+        score = dict(run="toy", groups=1, accuracy=1.0, macro_f1=1.0)
+        np.testing.assert_array_equal(check_score(pred, truth, score), np.eye(10))
+        for key in ["accuracy", "macro_f1"]:
+            with self.assertRaises(AssertionError):
+                check_score(pred, truth, dict(score, **{key: 0.99}))
+
+    def test_score_for_a_subset_without_all_ten_classes(self):
+        # 类别 0 和 1 的 F1 均为 0.5，剩余类别既没出现也没被预测。
+        score = dict(run="toy", groups=2, accuracy=0.5, macro_f1=0.5)
+        check_score(np.array([[0, 1], [1, 0]]), np.array([0, 1]), score)
+
+    def test_balanced_predictions_match_labels_and_rotations(self):
+        ids = ["desk_0001", "night_stand_0002"]
+        labels = np.array([3, 6])
+        pred = np.zeros((3, 3, 3, 2, 12), dtype=int)
+        check_predictions(ids, labels, pred)
+        with self.assertRaises(ValueError):
+            check_predictions(ids, labels[::-1], pred)
+        pred[0, 0, 2, 0, 4] = 1
+        with self.assertRaises(AssertionError):
+            check_predictions(ids, labels, pred)
+        pred[0, 0, 2, 0, 4] = -1
+        with self.assertRaises(ValueError):
+            check_predictions(ids, labels, pred)
+
     def test_desk_pairing_keeps_repeated_views_together(self):
         rows = []
         for layout, angles in ANGLES.items():
@@ -192,6 +253,49 @@ class ViewTests(unittest.TestCase):
             file = Path(directory) / "views.png"
             write_sheet(file, views)
             np.testing.assert_array_equal(read_sheet(file), views)
+
+    def test_cached_features_cannot_hide_a_changed_picture(self):
+        rows = [dict(id="desk_x", label="desk")]
+        with tempfile.TemporaryDirectory() as d:
+            files = Path(d)
+            (files / "images").mkdir()
+            image = files / "images/desk_x.png"
+            data = files / "features.pt"
+            save_torch(dict(ids=["desk_x"], features=torch.zeros(1, 24, 512)), data)
+            pictures = np.zeros((24, SIZE, SIZE), dtype=np.uint8)
+            write_sheet(image, pictures)
+            with (
+                patch("sample.sample_rows", return_value=rows),
+                patch("sample.SAMPLES", files),
+                patch("sample.PACK", data),
+                patch("sample.IMAGE_INDEX", files / "image_hashes.csv"),
+            ):
+                index_images(rows, [pictures])
+                self.assertEqual(load_pack().shape, (1, 24, 512))
+                pictures[23, 0, 0] = 1
+                write_sheet(image, pictures)
+                with self.assertRaisesRegex(ValueError, "desk_x"):
+                    load_pack()
+
+    def test_empty_png_stops_before_loading_encoder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "empty.png"
+            file.touch()
+            with self.assertRaisesRegex(ValueError, "Empty image"):
+                read_input(file, [0, 120, 240])
+            with self.assertRaisesRegex(ValueError, "Empty image"):
+                read_sheet(file)
+
+    def test_rerender_keeps_a_changed_sheet(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "desk_x.png"
+            images = np.zeros((24, SIZE, SIZE), dtype=np.uint8)
+            keep_sheet(path, images)
+            saved = path.read_bytes()
+            images[0, 0, 0] = 255
+            with self.assertRaisesRegex(ValueError, "Original file kept"):
+                keep_sheet(path, images)
+            self.assertEqual(path.read_bytes(), saved)
 
     def test_training_views_in_chinese_folder(self):
         # 训练缓存是纵向排列的 12 张图，与 24 张图的样例拼图不同。

@@ -23,6 +23,13 @@ h2{font-size:20px;line-height:1.24;letter-spacing:-.55px;font-weight:650}
 .row{justify-content:space-between}
 .controls{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-bottom:15px}
 .items{gap:9px;flex-wrap:wrap}
+.items[hidden]{display:none}
+#trainNote{margin:-2px 0 13px;font-size:13px;color:var(--dim)}
+.examples{border-top:1px solid var(--rule);padding:12px 18px 14px}
+.examples .items{margin-top:8px;gap:6px}
+.examples button{font-size:13px;padding:5px 8px}
+.examples button:disabled{cursor:default;opacity:.55}
+#pairStatus{color:#24594f;font-weight:600;font-size:13px}
 .shift{gap:6px}
 .shift button{font-size:17px;padding:3px 10px;min-height:36px}
 #turnTxt{min-width:46px;text-align:center;font-size:20px;letter-spacing:-.6px}
@@ -100,13 +107,20 @@ footer code{font-family:Consolas,monospace}
  <div class="intro row"><div><h1 id="question"></h1><p id="lead"></p></div><button id="reset"></button></div>
  <section class="controls">
   <div class="items"><label id="deskLabel" for="desk"></label><select id="desk"></select></div>
+  <div class="items" id="trainMenu" hidden><label id="trainLabel" for="training"></label><select id="training"></select></div>
   <div class="items"><span class="small" id="seedLabel"></span><div id="seed"></div></div>
   <div class="shift"><span class="small" id="rotateLabel"></span><button id="prev">−30°</button><b id="turnTxt"></b><button id="next">+30°</button></div>
  </section>
+ <p id="trainNote" hidden></p>
  <div class="columns">
  <section class="panel">
   <div class="row top"><b id="selected"></b><small id="truth"></small></div>
   <div id="views" aria-live="polite"></div>
+  <div class="examples">
+   <p class="small" id="pairTitle"></p>
+   <div class="items"><button id="findOpp"></button><button id="findUni"></button>
+    <span id="pairStatus" role="status"></span></div>
+  </div>
  </section>
  <section class="panel side">
   <div><h2 id="scoreTitle"></h2><p class="small" id="how"></p><div class="scorebox" id="scores"></div></div>
@@ -128,14 +142,23 @@ const first=ids.includes("desk_0195")?"desk_0195":ids[0]
 let seed=data.seeds[0], turn=0, zh=location.hash==="#zh"
 const text=(en,cn)=>zh?cn:en
 const title=layout=>({adjacent:text("Adjacent","相邻布局"),opposite:text("Opposite pair","对向布局"),uniform:text("Uniform","均匀布局")})[layout]
-const predict=(id,s,layout,a)=>data.desks[id].predictions[[s,layout,a].join("-")]
+const params=new URLSearchParams(location.search)
+const requested=params.get("train")
+let training=data.balanced && layouts.includes(requested)?requested:"random"
+if(data.seeds.includes(Number(params.get("seed"))))seed=Number(params.get("seed"))
+if(starts.includes(Number(params.get("start"))))turn=Number(params.get("start"))
+function predict(id,s,layout,a){
+ if(training==="random")return data.desks[id].predictions[[s,layout,a].join("-")]
+ const bySeed=data.desks[id].balanced[data.seeds.indexOf(s)]
+ return data.classes[bySeed[layouts.indexOf(training)][layouts.indexOf(layout)][a/30]]
+}
 function count(layout,angle){
  let n=0
  for(const id of ids) for(const s of data.seeds) if(predict(id,s,layout,angle)==="desk") n++
  return n
 }
 const n=ids.length*data.seeds.length
-const counts=Object.fromEntries(layouts.map(l=>[l,starts.map(a=>count(l,a))]))
+let counts
 const total=l=>counts[l].reduce((a,b)=>a+b,0)
 const percent=(k,den)=>(100*k/den).toFixed(2)+"%"
 function ring(angles){
@@ -148,9 +171,33 @@ function ring(angles){
  }
  return svg+'<circle cx="36" cy="36" r="2" fill="#12685f"/></svg>'
 }
+function showPairs(){
+ const wins={opposite:[],uniform:[]}
+ for(const id of ids) for(const s of data.seeds) for(const a of starts){
+  const o=predict(id,s,"opposite",a)==="desk",u=predict(id,s,"uniform",a)==="desk"
+  if(o!==u) wins[o?"opposite":"uniform"].push({id,s,a})
+ }
+ el("pairTitle").textContent=text("When only one of the last two layouts is right, step through each case across all starts and seeds.",
+   "只比较对向和均匀布局。点击按钮，逐个查看所有起点和种子中仅有一方答对的样例。")
+ el("pairStatus").textContent=""
+ for(const layout of ["opposite","uniform"]){
+  const cases=wins[layout], button=el(layout==="opposite"?"findOpp":"findUni")
+  const index=cases.findIndex(e=>e.id===el("desk").value && e.s===seed && e.a===turn)
+  if(index>=0)el("pairStatus").textContent=title(layout)+" · "+(index+1)+" / "+cases.length
+  button.disabled=cases.length===0
+  button.textContent=title(layout)+text(" only","答对")+" ("+cases.length+") →"
+  button.onclick=()=>{
+   const example=cases[(index+1)%cases.length]
+   el("desk").value=example.id
+   seed=example.s
+   turn=example.a
+   render()
+  }
+ }
+}
 function drawViews(){
  const id=el("desk").value
- el("selected").textContent=id+"   /   max3_s"+seed
+ el("selected").textContent=id+"   /   "+(training==="random"?"max3":training)+"_s"+seed
  el("truth").textContent=text("True class    ·    desk","真实类别    ·    书桌")
  el("views").innerHTML=layouts.map(l=>{
   const angles=data.angles[l].map(a=>(a+turn)%360)
@@ -162,6 +209,7 @@ function drawViews(){
   row+='<div class="out"><b class="'+(p==="desk"?"yes":"no")+'">'+name+'</b><small>'+hits+'/'+data.seeds.length+text(" correct"," 个模型正确")+'</small></div>'
   return '<div class="policy '+l+'" data-prediction="'+p+'">'+row+'</div>'
  }).join("")
+ showPairs()
 }
 function drawSummary(){
  const idx=turn/30
@@ -200,17 +248,35 @@ function render(){
  el("seedLabel").textContent=text("Shown seed","显示种子")
  el("rotateLabel").textContent=text("Start","起点")
  el("source").textContent=text("ModelNet10 validation desks. Precomputed max-pooling predictions. The first view may face any side.","ModelNet10 验证集书桌。结果来自最大池化模型的已保存预测。0° 未必是正面。")
- el("run").textContent=data.name
+ el("run").textContent=training==="random"?data.name:data.balanced
+ if(data.balanced){
+  el("trainMenu").hidden=false
+  el("trainLabel").textContent=text("Trained on","训练布局")
+  el("trainNote").hidden=false
+  el("trainNote").textContent=training==="random"
+   ?text("Random triples, best validation epoch of 35. Switch to a fixed layout to inspect the 36-epoch study.","随机三视角模型采用 35 轮中验证表现最好的一轮。切换训练布局，可查看另一次 36 轮的对照实验。")
+   :text("Matched training. Each camera appeared nine times per object. All heads use epoch 36. Compare the three fixed training layouts with one another.","每件物体的每个视角恰好出现 9 次。三种固定训练布局都使用第 36 轮的模型，可互相比较。")
+  for(const option of el("training").options){
+   option.textContent=option.value==="random"?text("Random · 35","随机组合 · 35 轮"):title(option.value)+text(" · 36"," · 36 轮")
+  }
+  el("training").value=training
+ }
+ counts=Object.fromEntries(layouts.map(l=>[l,starts.map(a=>count(l,a))]))
+ for(const button of el("starts").children){
+  button.querySelector("small").textContent=counts.opposite[button.value/30]+"/"+n
+ }
  drawViews()
  drawSummary()
 }
 for(const id of ids) el("desk").add(new Option(id,id))
-el("desk").value=first
+for(const layout of ["random",...layouts]) el("training").add(new Option(layout,layout))
+el("training").onchange=()=>{training=el("training").value;render()}
+el("desk").value=ids.includes(params.get("id"))?params.get("id"):first
 el("desk").onchange=drawViews
 el("lang").onclick=()=>{zh=!zh;render()}
 el("prev").onclick=()=>{turn=(turn+330)%360;render()}
 el("next").onclick=()=>{turn=(turn+30)%360;render()}
-el("reset").onclick=()=>{turn=0;seed=data.seeds[0];el("desk").value=first;render()}
+el("reset").onclick=()=>{turn=0;seed=data.seeds[0];training="random";el("desk").value=first;render()}
 for(const s of data.seeds){
  const button=document.createElement("button")
  button.value=s;button.textContent=s
@@ -220,7 +286,7 @@ for(const s of data.seeds){
 for(const a of starts){
  const button=document.createElement("button")
  button.value=a
- button.innerHTML=a+"°<small>"+counts.opposite[a/30]+"/"+n+"</small>"
+ button.innerHTML=a+"°<small></small>"
  button.onclick=()=>{turn=a;render()}
  el("starts").append(button)
 }

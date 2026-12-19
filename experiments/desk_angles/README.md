@@ -28,7 +28,7 @@ large gain on a few objects can outweigh several smaller losses. For example,
 `desk_0109` improved from 18 to 29 correct decisions out of 36, while
 `desk_0195` fell from 33 to 26.
 
-| Opposite pair compared with | More correct desks¹ | Tied | Fewer |
+| Opposite pair compared with | More hits¹ | Tied | Fewer |
 | --- | ---: | ---: | ---: |
 | Adjacent, fixed | 0 | 18 | 1 |
 | Uniform, fixed | 0 | 17 | 2 |
@@ -82,6 +82,13 @@ also works offline in the review folder with its bundled pack and split.
 python desk_angles.py --name $run --make-pack
 python desk_angles.py --name $run --from-pack
 ```
+
+For an interactive replay, run `python desk_demo.py --name $run` after
+rendering the views. Open `demo_data/Desks_live_20261219_181754.html`.
+Use the initial desk, then turn the cameras by 30°. Select `desk_0109`
+with seed 17 at 30° to see the opposite outcome. The page displays
+the selected seed alongside the total number of correct predictions
+across seeds. Changing the displayed desk leaves the full-set scores intact.
 
 For a fresh full training run, use a new name for `train.py`, then use
 `python desk_angles.py --name NEW_NAME --save --make-pack`. The script

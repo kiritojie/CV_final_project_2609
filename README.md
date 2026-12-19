@@ -60,6 +60,8 @@ For the **CUDA** environment used for training on an RTX 4060 Laptop GPU, use `&
 
 ### Check the results without downloading data
 
+After installing the packages, `& $py run_study.py` checks both recorded training runs, recomputes the main comparisons from saved predictions, checks the validation desk tables and redraws the loss curve. It also replays any local feature packs it finds. The public checkout omits these packs. The individual commands for v2 are below.
+
 ```powershell
 & $py -m pip check
 & $py test_viewfusion.py
@@ -118,6 +120,19 @@ Run `tools/download_data.py` first. Each full run needs a new name. The scripts 
 - [train.py](train.py) trains the heads for 35 epochs. For three views it checks all 220 triples on validation. It keeps the earliest checkpoint with the highest validation accuracy. See [experiment settings](experiment.json) and [run configuration with source hashes](runs/v2/config.json).
 - After feature extraction, `& $py learn_step.py` traces one update on CPU. `& $py train.py --quick --name practice` trains two short runs. `& $py practice.py --angles 0 60 120` compares three layouts on validation using the reference model. The complete evaluation commands require all eight model settings.
 - To change the renderer, use a fresh working copy with a new cache. Regenerate both feature grids and the sample pack before comparing the new run. Numerical results can vary across platforms.
+
+### Repeat training and inspect the first batch
+
+With the full features already in place, `& $py run_study.py --train` trains all 24 heads in a new time-stamped folder, saves the index and loss plot, and compares the three layouts on validation desks. It stops after validation. Use the individual evaluation commands above with that new folder name for the original test protocol.
+
+```powershell
+& $py learn_step.py --make-pack
+& $py learn_step.py --from-pack
+& $py desk_angles.py --name live_20261219_181754 --make-pack
+& $py desk_demo.py --name live_20261219_181754
+```
+
+The first two commands trace the first update of a freshly initialized `max3_s17` on CPU. The 128 training objects and their chosen images match the sampler in `train.py`. The resulting model stays in memory. The desk viewer uses local rendered images. Open `demo_data/Desks_live_20261219_181754.html` to compare pictures, seeds and camera starts. Choose 中文 for Chinese labels.
 
 ## Reproduction notes
 

@@ -1,32 +1,54 @@
 """练习用。在 CPU 上观察 max3_s17 的第一批数据，只更新一次，不保存权重。"""
 
+import argparse
 import json
 
 import torch
 from torch import nn
 
 from features import get_split, load_features
-from model import ViewClassifier
-from prepare import ROOT
+from model import ViewClassifier, save_torch
+from prepare import CLASSES, ROOT, read_split, split_digest
 from train import random_views
 
 
-def main():
+PACK = ROOT / "samples" / "first_batch.pt"
+
+
+def first_batch(size, source):
+    rows = [r for r in read_split() if r["split"] == "train"]
+    # 与训练循环使用相同的随机数。先打乱物体，再给每件物体抽三个角度。
+    rng = torch.Generator().manual_seed(17)
+    batch = torch.randperm(len(rows), generator=rng)[:size]
+    ids = [rows[i]["id"] for i in batch]
+    labels = torch.tensor([CLASSES.index(rows[i]["label"]) for i in batch])
+    angles = random_views(torch.arange(12).expand(len(rows), 12), 3, rng)[batch]
+    if source == "pack":
+        data = torch.load(PACK, map_location="cpu", weights_only=True)
+        if (data["split_sha256"] != split_digest() or data["ids"] != ids or
+                not torch.equal(data["angles"], angles) or not torch.equal(data["labels"], labels)):
+            raise ValueError("The saved batch differs from the training split or camera draws")
+        views = data["views"]
+    else:
+        x, y, names = get_split(load_features(), "train", "cpu")
+        if [names[i] for i in batch] != ids or not torch.equal(y[batch], labels):
+            raise ValueError("Check feature order against the training split")
+        views = x[batch[:, None], angles]
+        if source == "make":
+            save_torch(dict(views=views, labels=labels, ids=ids, angles=angles,
+                            split_sha256=split_digest()), PACK)
+    if views.shape != (len(ids), 3, 512) or not torch.isfinite(views).all():
+        raise ValueError("Expected three finite 512-dimensional vectors for each object")
+    print("First training ID", ids[0], "angles in degrees", (angles[0] * 30).tolist())
+    return views, labels
+
+
+def main(source=None):
     torch.set_num_threads(2)
     config = json.loads((ROOT / "experiment.json").read_text())
-    data = load_features()
-    x, y, ids = get_split(data, "train", "cpu")
-
-    # 与 train.py 一样，先打乱物体顺序，再为每个物体随机抽三个角度。
+    views, labels = first_batch(config["batch_size"], source)
     torch.manual_seed(17)
-    rng = torch.Generator().manual_seed(17)
     model = ViewClassifier("max")
-    order = torch.randperm(len(x), generator=rng)
-    batch = order[:config["batch_size"]]
-    views = random_views(x, 3, rng)[batch]
-    labels = y[batch]
-
-    print("First training ID", ids[batch[0]])
     print("View features", list(views.shape))
     print("After max pooling", list(views.max(dim=1).values.shape))
 
@@ -54,4 +76,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--make-pack", dest="source", action="store_const", const="make")
+    group.add_argument("--from-pack", dest="source", action="store_const", const="pack")
+    main(parser.parse_args().source)

@@ -18,6 +18,7 @@ import torch
 from desk_angles import ANGLES, count_desks, save_or_check
 from evaluate import paired_interval
 from inspect_views import count_cases
+from learn_step import first_batch
 from main import angle_indices
 from model import ViewClassifier, adjacent_views, all_triples, load_head, predict_groups, save_torch, spaced_views
 from practice import make_layouts
@@ -158,6 +159,31 @@ class ViewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 save_or_check(csv_path, [dict(score=2)], True)
             self.assertEqual(csv_path.read_bytes(), before)
+
+    def test_offline_batch_reuses_the_actual_training_draw(self):
+        names = [f"desk_{i}" for i in range(7)]
+        rows = [dict(id=name, label="desk", split="train") for name in names]
+        rows.append(dict(id="desk_test", label="desk", split="test"))
+        x = torch.arange(7 * 12 * 512).reshape(7, 12, 512).float()
+        y = torch.full((7,), 3)
+        rng = torch.Generator().manual_seed(17)
+        batch = torch.randperm(len(x), generator=rng)[:4]
+        expected = random_views(x, 3, rng)[batch]
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            redirect_stdout(io.StringIO()),
+            patch("learn_step.read_split", return_value=rows),
+            patch("learn_step.split_digest", return_value="test"),
+            patch("learn_step.PACK", Path(directory) / "batch.pt"),
+        ):
+            with patch("learn_step.load_features"), patch("learn_step.get_split", return_value=(x, y, names)):
+                first_batch(4, "make")
+            views, labels = first_batch(4, "pack")
+            self.assertTrue(torch.equal(expected, views))
+            self.assertTrue(torch.equal(y[batch], labels))
+            rows.reverse()
+            with self.assertRaises(ValueError):
+                first_batch(4, "pack")
 
     def test_pack_preserves_pixels_and_order(self):
         rng = np.random.default_rng(460)

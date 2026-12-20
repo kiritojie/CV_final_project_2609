@@ -20,6 +20,7 @@ def files_for_run(name):
         "train.py", "evaluate.py", "followup.py", "rotation.py", "sample.py", "plot.py",
         "demo.py", "demo_template.html", "practice.py", "read_log.py", "learn_step.py",
         "test_viewfusion.py", "check_env.py", "inspect_views.py", "tools/check_runs.py", "tools/check_results.py",
+        "desk_swap.py", "desk_sweep.py", "plot_swap.py", "tools/check_swap.py", "tools/run_names.py",
         "desk_angles.py", "tools/check_desks.py", "offline_encoder.py", "balanced.py", "check_balanced.py",
         "tools/download_data.py", "requirements-windows.txt", "experiment.json", "PROTOCOL.md",
         "cache/v2/audit.json", "cache/v2/split.csv", "cache/v2/pairs.csv",
@@ -51,6 +52,13 @@ def files_for_run(name):
     if (ROOT / folder / "desk_predictions.csv").is_file():
         paths.extend([folder / "desk_predictions.csv", folder / "desk_totals.csv",
                       Path("samples/desk_val.pt")])
+    study = Path("experiments/desk_swap")
+    if (ROOT / study / name / "decisions.csv").is_file():
+        paths.extend([study / "PLAN.md", study / name / "decisions.csv"])
+        if (ROOT / study / name / "sweep.csv").is_file():
+            paths.extend([study / "ANGLES.md", study / name / "sweep.csv"])
+        if (ROOT / study / name / "swap.png").is_file():
+            paths.append(study / name / "swap.png")
     return paths
 
 
@@ -107,6 +115,12 @@ def export(name, report, readme, offline_images=False, balanced=None):
             for command in [["tools/check_desks.py"], ["desk_angles.py", "--from-pack"]]:
                 subprocess.run([sys.executable, "-B", *command, "--name", name],
                                cwd=folder, env=env, check=True)
+        if (folder / "experiments/desk_swap" / name / "decisions.csv").is_file():
+            subprocess.run([sys.executable, "-B", "desk_swap.py", "--name", name],
+                           cwd=folder, env=env, check=True)
+        if (folder / "experiments/desk_swap" / name / "sweep.csv").is_file():
+            subprocess.run([sys.executable, "-B", "desk_sweep.py", "--from-pack", "--name", name],
+                           cwd=folder, env=env, check=True)
         if balanced:
             command = ["check_balanced.py", "--name", balanced]
             if (folder / "samples/desk_val.pt").is_file():

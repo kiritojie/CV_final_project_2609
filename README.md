@@ -2,15 +2,23 @@
 
 With three views of an object, should a classifier see three nearby angles or three evenly spaced angles? On **908 ModelNet10 test objects**, moving the cameras from 30° to 120° apart improved accuracy from **89.59% to 90.98%**. Both layouts used the same trained weights and gave each starting direction equal coverage.
 
-[Study plan and changes](PROTOCOL.md) · [中文代码导读与练习](LEARN.md) · [Training log](runs/v2/history.csv) · [Run index](configs/v2.csv) · [Hand-in checklist](SUBMISSION.md)
+[Study plan and changes](PROTOCOL.md) · [中文代码导读与练习](LEARN.md) · [Training log](runs/run_20261220_100312/history.csv) · [Run index](configs/run_20261220_100312.csv) · [Hand-in checklist](SUBMISSION.md)
 
-> **Use v2 for the test results.** In v1, `table_0194` and `table_0397` were in different splits. Rotating the sequence by 180° made all twelve images identical. The revised split screens rotations, reflections and near matches before training. The v1 files remain for audit. The new camera experiments reuse the same test objects and are exploratory.
+> **The default replay uses [run_20261220_100312](runs/run_20261220_100312/config.json) and [its matched validation run](runs/run_20261220_100312_balanced/config.json).** All 24 main heads and the log match v2 byte for byte. This repeats the corrected experiment using the same seeds and split. In v1, `table_0194` and `table_0397` were in different splits. Rotating the sequence by 180° made all twelve images identical. The revised split screens rotations, reflections and near matches before training. The v1 files remain for audit. The new camera experiments reuse the same test objects and are exploratory.
 
 ![The comparison on the original and shifted grids with paired intervals](runs/v2/figures/rotation.png)
 
 ### What if two cameras face opposite sides?
 
 The [desk experiment](experiments/desk_angles/README.md) keeps two views at 0° and 60° and moves a third from 30° to 180°. On the 19 validation desks, this cost one correct desk at the fixed start. After averaging over twelve starts, recall rose from 85.53% to 87.72%. Even spacing reached 88.16%. These are exploratory validation results. The [repeat training run](runs/live_20261219_181754/history.csv) reproduced all 24 v2 heads with the same seeds.
+
+### Is exactly 180° special?
+
+[Remove the third image](experiments/desk_swap/README.md) and keep the same three-view weights. Of 39 decisions recovered when moving the camera, 27 were also wrong on the remaining pair. In the other 12 the pair was already right. The switch lost 24 correct decisions. Only four desks improved overall, ten tied and five got worse. Across 19 desks the paired 95% interval for the gain runs from −2.34 to +7.17 points.
+
+![Change in each desk's correct count and the retained-pair check](experiments/desk_swap/run_20261220_100312/swap.png)
+
+The [angle check](experiments/desk_swap/ANGLES.md) compared 180° with its two neighbors on the 30° grid. With the first two cameras 60° apart, offsets of 150°, 180° and 210° yielded 602, 600 and 618 correct decisions out of 684. The estimated advantage of 180° over the two neighbors' mean was −1.46 points (−4.46 to +1.02). The same validation desks recur throughout this analysis.
 
 ### Does it matter which views the classifier sees together?
 
@@ -65,7 +73,7 @@ For the **CUDA** environment used for training on an RTX 4060 Laptop GPU, use `&
 
 ### Check the results without downloading data
 
-After installing the packages, `& $py run_study.py` checks the two 35-epoch records and the matched 36-epoch study. It recomputes the camera comparisons, checks the desk tables and writes seven plots to `output/curve_check/`. It also replays local feature packs and PNG sheets when available. The public checkout omits the packs, images and pretrained encoder. The individual commands for v2 are below.
+After installing the packages, `& $py run_study.py` checks the recorded 35-epoch and 36-epoch studies. It recomputes the camera comparisons, checks the desk tables and writes eight plots to `output/curve_check/`. It also replays local feature packs and PNG sheets when available. The public checkout omits the packs, images and pretrained encoder. The commands below use `run_20261220_100312` by default. The `cache/v2` path is the data version.
 
 ```powershell
 & $py -m pip check
@@ -74,11 +82,13 @@ After installing the packages, `& $py run_study.py` checks the two 35-epoch reco
 & $py tools/check_runs.py --source
 & $py tools/check_results.py
 & $py inspect_views.py
+& $py tools/check_swap.py
+& $py desk_sweep.py
 & $py plot.py --loss-only --output output/curve_check
 & $py plot.py --output output/figures
 ```
 
-[read_log.py](read_log.py) uses only Python’s standard library. It shows the requested epochs and the first validation maximum over the entire run. `--source` compares six training files with the hashes recorded during training. Omit this flag to inspect an earlier run after editing the code. The run check matches 24 checkpoints with 840 rows of [unmodified loss and validation data](runs/v2/history.csv). The result check recomputes the camera comparisons and intervals from saved class predictions. It also checks split membership when `cache/v2/split.csv` is present. The first plot command recreates `output/curve_check/loss.png` for `max1_s17` and `max3_s17`. Add `--seed 42` to inspect a different run.
+[read_log.py](read_log.py) uses only Python’s standard library. It shows the requested epochs and the first validation maximum over the entire run. `--source` compares six training files with the hashes recorded during training. Omit this flag to inspect an earlier run after editing the code. The run check matches 24 checkpoints with 840 rows of [unmodified loss and validation data](runs/run_20261220_100312/history.csv). The result check recomputes the camera comparisons and intervals from saved class predictions. It also checks split membership when `cache/v2/split.csv` is present. The first plot command recreates `output/curve_check/loss.png` for `max1_s17` and `max3_s17`. Add `--seed 42` to inspect a different run.
 
 ### Predict a named example
 
@@ -143,11 +153,14 @@ With the full features already in place, `& $py run_study.py --train` trains all
 ```powershell
 & $py learn_step.py --make-pack
 & $py learn_step.py --from-pack
-& $py desk_angles.py --name live_20261219_181754 --make-pack
-& $py desk_demo.py --name live_20261219_181754 --balanced balanced36
+$run = "run_20261220_100312"
+& $py desk_angles.py --name $run --make-pack
+& $py desk_swap.py
+& $py desk_sweep.py --from-pack
+& $py desk_demo.py --name $run --balanced "${run}_balanced" --swap
 ```
 
-The first two commands trace the first update of a freshly initialized `max3_s17` on CPU. The 128 training objects and their chosen images match the sampler in `train.py`. The resulting model stays in memory. The desk viewer uses local rendered images. Open `demo_data/Desks_live_20261219_181754_balanced36.html` to compare pictures, seeds and camera starts. Choose 中文 for Chinese labels.
+The first two commands trace the first update of a freshly initialized `max3_s17` on CPU. The 128 training objects and their chosen images match the sampler in `train.py`. The resulting model stays in memory. The desk viewer uses local rendered images. Open the printed HTML path to compare pictures, seeds and starts. Choose **Remove / swap** to change the third offset while retaining the first two images. Choose 中文 for Chinese labels.
 
 Use `& $py run_study.py --balanced` to train the nine matched heads in their own directory. The viewer lets you switch training policies and find examples where the opposite and uniform layouts disagree on correctness.
 

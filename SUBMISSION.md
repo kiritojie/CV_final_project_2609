@@ -29,7 +29,7 @@ For a new run, use the same run name for training, evaluation, the two follow-up
 
 ## Export one full run automatically
 
-After you have written your own report and instructor README, place them in a private folder such as `reports/`. Complete the training, evaluation, follow-up, rotation, sample, index and plot commands for your chosen run. If that run is called `my_run`, the instructor README should call each script with `--name my_run`. Using just the defaults would select the v2 reference directory.
+After you have written your own report and instructor README, place them in a private folder such as `reports/`. Complete the training, evaluation, follow-up, rotation, sample, index and plot commands for your chosen run. If that run is called `my_run`, the instructor README should call each script with `--name my_run`. The reference replay uses `run_20261220_100312` and its `_balanced` companion. A single-run export can have a different name.
 
 ```powershell
 $py = ".\.venv\Scripts\python.exe"
@@ -38,7 +38,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 The command gathers the recorded training sources, experiment settings, checkpoints, raw logs, plots and the ten samples. It runs the source, checkpoint, split, paired result and sample prediction checks inside a temporary copy. A successful export replaces `dist/ViewFusion_my_run_review.zip`. A failed check leaves the previous archive in place.
 
-The default export contains one run, cached features and your two documents. To enable offline inference on a new PNG, run `& $py offline_encoder.py` and add `--offline-images` to the export command. This includes the frozen ResNet-18 feature layers and checks scores from all ten sheets. To include a separate matched study described in your report, add `--balanced my_36` using your actual matched run name. That option verifies the saved validation predictions, model files and training logs. Keep both run names clear in your report and README.
+The default export contains one run, cached features and your two documents. To enable offline inference on a new PNG, run `& $py offline_encoder.py` and add `--offline-images` to the export command. This includes the frozen ResNet-18 feature layers and checks scores from all ten sheets. To include a separate matched study described in your report, add `--balanced my_36` using your actual matched run name. That option verifies the saved validation predictions, model files and training logs. A recorded desk swap or third-angle sweep is exported and replayed with its matching run. Keep both run names clear in your report and README.
 
 The exporter targets the file layout of this project. It does not verify report prose or numerical claims inside the PDF, and cannot determine authorship. Check your report against your own log and outputs before sharing. If you added a new module, input type or metric, include it in `files_for_run` or use the manual option below.
 

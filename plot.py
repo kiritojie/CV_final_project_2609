@@ -9,7 +9,7 @@ import matplotlib as mpl
 import numpy as np
 from matplotlib import pyplot as plt
 
-from prepare import REFERENCE
+from tools.run_names import MAIN
 
 
 ROOT = Path(__file__).resolve().parent
@@ -206,7 +206,7 @@ def plot_confusion(folder, out):
     save(fig, out / "confusion.png")
 
 
-def plot(name=REFERENCE, loss_only=False, output=None, seed=17):
+def plot(name=MAIN, loss_only=False, output=None, seed=17):
     folder = ROOT / "runs" / name
     out = Path(output) if output else folder / "figures"
     out.mkdir(exist_ok=True, parents=True)
@@ -221,7 +221,7 @@ def plot(name=REFERENCE, loss_only=False, output=None, seed=17):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default=REFERENCE)
+    parser.add_argument("--name", default=MAIN)
     parser.add_argument("--seed", type=int, default=17, help="Seed shown on the loss curve")
     parser.add_argument("--loss-only", action="store_true")
     parser.add_argument("--output")

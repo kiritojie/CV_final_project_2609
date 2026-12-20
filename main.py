@@ -10,7 +10,8 @@ import torch
 from features import encode
 from model import load_head
 from offline_encoder import sample_encoder
-from prepare import ROOT, CLASSES, REFERENCE
+from prepare import ROOT, CLASSES
+from tools.run_names import MAIN
 from render import SIZE
 from sample import load_pack, read_sheet, sample_rows
 
@@ -40,7 +41,7 @@ def read_input(path, angles):
 
 
 @torch.no_grad()
-def show_example(sample_id, angles, name=REFERENCE, image=None):
+def show_example(sample_id, angles, name=MAIN, image=None):
     if image is None:
         rows = sample_rows()
         ids = [r["id"] for r in rows]
@@ -80,7 +81,7 @@ def main():
     inputs.add_argument("--id", default="desk_0205")
     inputs.add_argument("--image", type=Path, help="Single 224 x 224 image or a sample view sheet")
     parser.add_argument("--angles", nargs=3, type=int, default=[0, 120, 240])
-    parser.add_argument("--name", default=REFERENCE)
+    parser.add_argument("--name", default=MAIN)
     args = parser.parse_args()
     torch.set_num_threads(2)
     show_example(args.id, args.angles, args.name, args.image)

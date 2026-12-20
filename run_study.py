@@ -7,9 +7,10 @@ from pathlib import Path
 import subprocess
 import sys
 
+from tools.run_names import MAIN, MATCHED
+
 
 ROOT = Path(__file__).resolve().parent
-DESK_RUN = "live_20261219_181754"
 
 
 def run(*args):
@@ -25,7 +26,7 @@ def check_files():
     checked = 0
     for line in manifest.read_text(encoding="utf-8").splitlines():
         sha, name = line.split("  ", 1)
-        if not name.startswith(("samples/", "runs/", "configs/", "cache/")):
+        if not name.startswith(("samples/", "runs/", "configs/", "cache/", "experiments/desk_swap/")):
             continue
         path = ROOT / name
         if not path.is_file():
@@ -66,7 +67,10 @@ def full_run(name):
         run("desk_angles.py", "--name", name, "--make-pack")
     run("desk_angles.py", "--name", name, "--from-pack")
     run("check_balanced.py", "--name", matched, "--from-pack")
-    run("desk_demo.py", "--name", name, "--balanced", matched)
+    run("desk_swap.py", "--name", name, "--save")
+    run("desk_sweep.py", "--name", name, "--from-pack", "--save")
+    run("plot_swap.py", "--name", name)
+    run("desk_demo.py", "--name", name, "--balanced", matched, "--swap")
 
     for script in ["evaluate.py", "followup.py", "rotation.py"]:
         run(script, "--name", name)
@@ -80,7 +84,7 @@ def full_run(name):
     print("\nFull run verified. Main test results:", ROOT / "runs" / name / "summary.json")
     print("Raw loss log:", ROOT / "runs" / name / "history.csv")
     print("Validation-only study:", ROOT / "runs" / matched / "scores.csv")
-    print("Desk viewer:", ROOT / "demo_data" / f"Desks_{name}_{matched}.html")
+    print("Desk viewer:", ROOT / "demo_data" / f"Desks_{name}_{matched}_swap.html")
 
 
 def check_saved():
@@ -89,40 +93,48 @@ def check_saved():
     import torch
     import check_balanced
     import desk_angles
+    import desk_swap
+    import desk_sweep
     import learn_step
     import main
     import plot
     import plot_balanced
+    import plot_swap
     import sample
     from tools import check_desks, check_results, check_runs
 
     torch.set_num_threads(2)
     out = ROOT / "output/curve_check"
-    for name in ["v2", DESK_RUN]:
-        print("\nChecking", name)
-        check_runs.check_runs(name, source=True)
-    check_results.check_results("v2")
-    check_desks.check(DESK_RUN)
-    plot.plot("v2", output=out)
+    print("\nChecking", MAIN)
+    check_runs.check_runs(MAIN, source=True)
+    check_results.check_results(MAIN)
+    check_desks.check(MAIN)
+    plot.plot(MAIN, output=out)
 
     # GitHub 只放代码和实验记录。本地工作包还含有三组可离线复算的特征。
     if (ROOT / "samples/features24.pt").is_file():
-        main.show_example("desk_0205", [0, 120, 240])
-        sample.replay()
+        main.show_example("desk_0205", [0, 120, 240], MAIN)
+        sample.replay(MAIN)
     else:
         print("Cached test features not present. Skipping feature replay.")
     if (ROOT / "samples/resnet18_features.pt").is_file():
-        sample.replay(source="images")
-        main.show_example(None, [0, 120, 240], image=ROOT / "samples/images/desk_0205.png")
+        sample.replay(MAIN, source="images")
+        main.show_example(None, [0, 120, 240], MAIN, image=ROOT / "samples/images/desk_0205.png")
     else:
         print("Local encoder not present. Skipping PNG replay.")
     have_desks = (ROOT / "samples/desk_val.pt").is_file()
     if have_desks:
-        desk_angles.run(DESK_RUN, "pack", False)
+        desk_angles.run(MAIN, "pack", False)
+        desk_swap.run(MAIN)
+    else:
+        print("No local desk features. Checking saved labels instead.")
     if (ROOT / "samples/first_batch.pt").is_file():
         learn_step.main("pack")
-    check_balanced.verify("balanced36", "pack" if have_desks else None)
-    plot_balanced.plot(output=out)
+    print("\nChecking", MATCHED)
+    check_balanced.verify(MATCHED, "pack" if have_desks else None)
+    plot_balanced.plot(MATCHED, output=out)
+    plot_swap.plot(MAIN, output=out)
+    desk_sweep.run(MAIN, "pack" if have_desks else None)
     run("test_viewfusion.py")
     print("\nCompleted the checks listed above. Regenerated plots:", out)
 

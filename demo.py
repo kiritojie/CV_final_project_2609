@@ -10,7 +10,8 @@ import numpy as np
 import torch
 
 from model import all_triples, load_head
-from prepare import ARCHIVE, CLASSES, REFERENCE, ROOT, VIEWS, check_archive, load_views, read_mesh
+from prepare import ARCHIVE, CLASSES, ROOT, VIEWS, check_archive, load_views, read_mesh
+from tools.run_names import MAIN
 from render import read_off, render
 from sample import load_pack, sample_rows
 
@@ -52,7 +53,7 @@ def predictions(heads, features):
     return result
 
 
-def build(name=REFERENCE):
+def build(name=MAIN):
     check_archive()
     folder = ROOT / "runs" / name
     torch.set_num_threads(2)
@@ -81,5 +82,5 @@ def build(name=REFERENCE):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default=REFERENCE)
+    parser.add_argument("--name", default=MAIN)
     build(parser.parse_args().name)

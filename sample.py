@@ -13,7 +13,8 @@ import torch
 from features import encode, load_features
 from model import load_head, save_torch
 from offline_encoder import sample_encoder
-from prepare import ARCHIVE, CACHE, CLASSES, REFERENCE, ROOT, check_archive, load_views, read_mesh
+from prepare import ARCHIVE, CACHE, CLASSES, ROOT, check_archive, load_views, read_mesh
+from tools.run_names import MAIN
 from render import SIZE, render
 
 SAMPLES = ROOT / "samples"
@@ -210,7 +211,7 @@ def compare_rows(rows, reference):
             raise ValueError(f"Check score for {new['id']} in {new['run']}")
 
 
-def replay(name=REFERENCE, source="features", save=False):
+def replay(name=MAIN, source="features", save=False):
     torch.set_num_threads(2)
     folder = ROOT / "runs" / name
     if source == "cad":
@@ -244,7 +245,7 @@ def replay(name=REFERENCE, source="features", save=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default=REFERENCE)
+    parser.add_argument("--name", default=MAIN)
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--from-cad", dest="source", action="store_const", const="cad")
     inputs.add_argument("--from-images", dest="source", action="store_const", const="images")

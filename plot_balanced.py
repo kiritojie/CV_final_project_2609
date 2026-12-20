@@ -8,6 +8,7 @@ from matplotlib import pyplot as plt
 import numpy as np
 
 from plot import BLUE, INK, ORANGE, ROOT, STYLE, read_csv, save
+from tools.run_names import MATCHED
 
 NAMES = ["adjacent", "opposite", "uniform"]
 TICKS = ["Adjacent", "Opposite", "Uniform"]
@@ -92,7 +93,7 @@ def losses_and_effect(folder, out):
     save(fig, out / "gains.png")
 
 
-def plot(name="balanced36", output=None):
+def plot(name=MATCHED, output=None):
     folder = ROOT / "runs" / name
     out = Path(output) if output else folder / "figures"
     out.mkdir(exist_ok=True, parents=True)
@@ -103,7 +104,7 @@ def plot(name="balanced36", output=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="balanced36")
+    parser.add_argument("--name", default=MATCHED)
     parser.add_argument("--output")
     args = parser.parse_args()
     plot(args.name, args.output)

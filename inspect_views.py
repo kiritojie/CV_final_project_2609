@@ -6,7 +6,8 @@ import json
 import numpy as np
 
 from model import adjacent_views, all_triples, spaced_views
-from prepare import CLASSES, REFERENCE, ROOT
+from prepare import CLASSES, ROOT
+from tools.run_names import MAIN
 
 
 def count_cases(data, seeds, groups):
@@ -45,7 +46,7 @@ def show_example(data, sample_id):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default=REFERENCE)
+    parser.add_argument("--name", default=MAIN)
     parser.add_argument("--id", default="night_stand_0220")
     args = parser.parse_args()
     folder = ROOT / "runs" / args.name

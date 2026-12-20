@@ -199,5 +199,9 @@ def check_results(name):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="v2")
+    if __package__:
+        from .run_names import MAIN
+    else:
+        from run_names import MAIN
+    parser.add_argument("--name", default=MAIN)
     check_results(parser.parse_args().name)

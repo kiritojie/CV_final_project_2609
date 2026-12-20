@@ -92,7 +92,11 @@ def check_runs(name, source=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="v2")
+    if __package__:
+        from .run_names import MAIN
+    else:
+        from run_names import MAIN
+    parser.add_argument("--name", default=MAIN)
     parser.add_argument("--source", action="store_true", help="Also compare the training code with its saved hashes")
     parser.add_argument("--output", type=Path, help="Save the run index as a new CSV")
     args = parser.parse_args()

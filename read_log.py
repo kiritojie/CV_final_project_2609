@@ -4,6 +4,8 @@ import argparse
 import csv
 from pathlib import Path
 
+from tools.run_names import MAIN
+
 
 ROOT = Path(__file__).resolve().parent
 
@@ -40,7 +42,7 @@ def show_interval(rows, start, end):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="v2")
+    parser.add_argument("--name", default=MAIN)
     parser.add_argument("--run", default="max3_s17")
     parser.add_argument("--start", type=int, default=1)
     parser.add_argument("--end", type=int)

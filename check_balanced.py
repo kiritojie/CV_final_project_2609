@@ -13,6 +13,7 @@ from desk_angles import desk_features
 from features import ENCODER, get_split, load_features
 from model import load_head, predict_groups
 from practice import make_layouts
+from tools.run_names import MATCHED
 from prepare import CACHE, CLASSES, read_split, split_digest
 
 
@@ -191,7 +192,7 @@ def verify(name, source=None, save=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="balanced36")
+    parser.add_argument("--name", default=MATCHED)
     parser.add_argument("--save", action="store_true", help="Create new result tables")
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--from-cache", dest="source", action="store_const", const="cache")

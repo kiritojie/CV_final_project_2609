@@ -96,6 +96,14 @@ footer code{font-family:Consolas,monospace}
  #starts button{font-size:13px}#starts small{font-size:11px}.side h2,.turns h2{font-size:18px}
  footer{gap:6px}header,main,footer{width:94%}
 }
+.empty{border:1px dashed #bdcbc8;border-radius:9px;color:var(--dim);font-size:13px;padding:16px 0;background:#fafbf9}
+.out .scoreDesk{color:var(--ink);font-weight:600}
+#run{overflow-wrap:anywhere}
+#averages tr.swap td{color:var(--green);font-weight:600}
+#averages tr.neutral td{color:var(--dim);font-weight:400}
+#caseLinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#caseLinks[hidden]{display:none}
+@media(max-width:680px){.empty{padding:14px 0;font-size:12px}.out .scoreDesk{font-size:11px}}
 </style>
 </head>
 <body>
@@ -109,6 +117,7 @@ footer code{font-family:Consolas,monospace}
   <div class="items"><label id="deskLabel" for="desk"></label><select id="desk"></select></div>
   <div class="items" id="trainMenu" hidden><label id="trainLabel" for="training"></label><select id="training"></select></div>
   <div class="items"><span class="small" id="seedLabel"></span><div id="seed"></div></div>
+  <div class="items" id="newMenu" hidden><label id="newLabel" for="third"></label><select id="third"></select></div>
   <div class="shift"><span class="small" id="rotateLabel"></span><button id="prev">−30°</button><b id="turnTxt"></b><button id="next">+30°</button></div>
  </section>
  <p id="trainNote" hidden></p>
@@ -120,6 +129,7 @@ footer code{font-family:Consolas,monospace}
    <p class="small" id="pairTitle"></p>
    <div class="items"><button id="findOpp"></button><button id="findUni"></button>
     <span id="pairStatus" role="status"></span></div>
+   <div id="caseLinks" hidden><button id="caseA"></button><button id="caseB"></button></div>
   </div>
  </section>
  <section class="panel side">
@@ -141,16 +151,31 @@ const starts=Array.from({length:12},(_,i)=>i*30)
 const first=ids.includes("desk_0195")?"desk_0195":ids[0]
 let seed=data.seeds[0], turn=0, zh=location.hash==="#zh"
 const text=(en,cn)=>zh?cn:en
-const title=layout=>({adjacent:text("Adjacent","相邻布局"),opposite:text("Opposite pair","对向布局"),uniform:text("Uniform","均匀布局")})[layout]
+const title=layout=>({pair:text("Retained pair","保留两张"),adjacent:text("Adjacent","相邻布局"),opposite:text("Opposite pair","对向布局"),uniform:text("Uniform","均匀布局")})[layout]
 const params=new URLSearchParams(location.search)
 const requested=params.get("train")
-let training=data.balanced && layouts.includes(requested)?requested:"random"
+const optionsThird=data.positions || [180]
+let third=optionsThird.includes(Number(params.get("third")))?Number(params.get("third")):180
+const modes=["random"]
+if(data.swap)modes.push("swap")
+if(data.balanced)modes.push(...layouts)
+let training=modes.includes(requested)?requested:"random"
+const isSwap=()=>training==="swap"
+const rowTitle=l=>isSwap() && l==="opposite" && third!==180?text("Offset +","偏移 +")+third+"°":title(l)
+const visible=()=>isSwap()?["adjacent","pair","opposite"]:layouts
+const swapRow=(id,s,a)=>data.swap[[id,s,a].join("-")]
 if(data.seeds.includes(Number(params.get("seed"))))seed=Number(params.get("seed"))
 if(starts.includes(Number(params.get("start"))))turn=Number(params.get("start"))
 function predict(id,s,layout,a){
- if(training==="random")return data.desks[id].predictions[[s,layout,a].join("-")]
+ if(isSwap() && layout==="opposite" && data.positions)return swapRow(id,s,a).views[third][0]
+ if(isSwap() && layout==="pair")return swapRow(id,s,a).pair
+ if(training==="random" || isSwap())return data.desks[id].predictions[[s,layout,a].join("-")]
  const bySeed=data.desks[id].balanced[data.seeds.indexOf(s)]
  return data.classes[bySeed[layouts.indexOf(training)][layouts.indexOf(layout)][a/30]]
+}
+function deskScore(id,layout){
+ const r=swapRow(id,seed,turn)
+ return layout==="opposite" && data.positions?r.views[third][1]:r.scores[layout]
 }
 function count(layout,angle){
  let n=0
@@ -172,20 +197,26 @@ function ring(angles){
  return svg+'<circle cx="36" cy="36" r="2" fill="#12685f"/></svg>'
 }
 function showPairs(){
- const wins={opposite:[],uniform:[]}
+ const other=isSwap()?"adjacent":"uniform"
+ const wins={opposite:[],[other]:[]}
  for(const id of ids) for(const s of data.seeds) for(const a of starts){
-  const o=predict(id,s,"opposite",a)==="desk",u=predict(id,s,"uniform",a)==="desk"
-  if(o!==u) wins[o?"opposite":"uniform"].push({id,s,a})
+  const o=predict(id,s,"opposite",a)==="desk",u=predict(id,s,other,a)==="desk"
+  if(o!==u) wins[o?"opposite":other].push({id,s,a})
  }
- el("pairTitle").textContent=text("When only one of the last two layouts is right, step through each case across all starts and seeds.",
+ el("caseLinks").hidden=!isSwap()
+ el("pairTitle").textContent=isSwap()
+  ?text("Compare the first and last rows across all starts. The two shortcuts reset the start to 30° and offset to 180°.",
+   "逐个查看第一行和第三行之间的对错变化。下方两张书桌的快捷按钮会切回起点 30°、第三台偏移 180°。")
+  :text("When only one of the last two layouts is right, step through each case across all starts and seeds.",
    "只比较对向和均匀布局。点击按钮，逐个查看所有起点和种子中仅有一方答对的样例。")
  el("pairStatus").textContent=""
- for(const layout of ["opposite","uniform"]){
+ for(const layout of ["opposite",other]){
   const cases=wins[layout], button=el(layout==="opposite"?"findOpp":"findUni")
   const index=cases.findIndex(e=>e.id===el("desk").value && e.s===seed && e.a===turn)
-  if(index>=0)el("pairStatus").textContent=title(layout)+" · "+(index+1)+" / "+cases.length
+  if(index>=0)el("pairStatus").textContent=rowTitle(layout)+" · "+(index+1)+" / "+cases.length
   button.disabled=cases.length===0
-  button.textContent=title(layout)+text(" only","答对")+" ("+cases.length+") →"
+  const action=layout==="opposite"?text("Recovered","由错转对"):text("Lost","由对转错")
+  button.textContent=(isSwap()?action:title(layout)+text(" only","答对"))+" ("+cases.length+") →"
   button.onclick=()=>{
    const example=cases[(index+1)%cases.length]
    el("desk").value=example.id
@@ -195,18 +226,29 @@ function showPairs(){
   }
  }
 }
+function showExample(id){
+ el("desk").value=id
+ seed=17
+ third=180
+ turn=30
+ render()
+}
 function drawViews(){
  const id=el("desk").value
- el("selected").textContent=id+"   /   "+(training==="random"?"max3":training)+"_s"+seed
+ el("selected").textContent=id+"   /   "+(training==="random" || isSwap()?"max3":training)+"_s"+seed
  el("truth").textContent=text("True class    ·    desk","真实类别    ·    书桌")
- el("views").innerHTML=layouts.map(l=>{
-  const angles=data.angles[l].map(a=>(a+turn)%360)
+ el("views").innerHTML=visible().map(l=>{
+  // Max pooling does not depend on the order of the views. Align the two retained columns.
+  const offsets=isSwap()?{adjacent:[0,60,30],pair:[0,60],opposite:[0,60,third]}:data.angles
+  const angles=offsets[l].map(a=>(a+turn)%360)
   const p=predict(id,seed,l,turn)
   const hits=data.seeds.filter(s=>predict(id,s,l,turn)==="desk").length
   const name=zh?({desk:"书桌",bed:"床",sofa:"沙发",dresser:"斗柜",night_stand:"床头柜",monitor:"显示器",table:"普通桌",bathtub:"浴缸",toilet:"马桶",chair:"椅子"})[p]:p.replace("_"," ")
-  let row='<div class="identity">'+ring(angles)+'<strong>'+title(l)+'</strong></div>'
+  let row='<div class="identity">'+ring(angles)+'<strong>'+rowTitle(l)+'</strong></div>'
   for(const a of angles) row+='<div class="photo"><img alt="'+id+' '+a+'°" src="data:image/png;base64,'+data.desks[id].images[a/30]+'"><small>'+a+'°</small></div>'
-  row+='<div class="out"><b class="'+(p==="desk"?"yes":"no")+'">'+name+'</b><small>'+hits+'/'+data.seeds.length+text(" correct"," 个模型正确")+'</small></div>'
+  if(l==="pair") row+='<div class="photo empty">'+text("Omitted","移除第三张")+'</div>'
+  const score=isSwap()?'<small class="scoreDesk">'+text("P(desk) ","书桌分数 ")+(100*deskScore(id,l)).toFixed(1)+'%</small>':""
+  row+='<div class="out"><b class="'+(p==="desk"?"yes":"no")+'">'+name+'</b>'+score+'<small>'+hits+'/'+data.seeds.length+text(" correct"," 个模型正确")+'</small></div>'
   return '<div class="policy '+l+'" data-prediction="'+p+'">'+row+'</div>'
  }).join("")
  showPairs()
@@ -216,9 +258,10 @@ function drawSummary(){
  el("turnTxt").textContent=turn+"°"
  el("scoreTitle").textContent=text("Desk recall at ","起点 ")+turn+"°"+text(""," 的书桌召回率")
  el("how").textContent=ids.length+text(" desks × "," 张书桌 × ")+data.seeds.length+text(" seeds. Each prediction uses three images."," 个种子。每次预测只看三张图。")
- el("scores").innerHTML=layouts.map(l=>{
+ if(isSwap())el("how").textContent=text("19 desks × 3 seeds. The middle row uses two cameras with the same trained weights.","19 张书桌 × 3 个种子。中间一行少看一张图，模型权重相同。")
+ el("scores").innerHTML=visible().map(l=>{
   const k=counts[l][idx],pct=percent(k,n)
-  return '<div class="score"><div class="row"><span>'+title(l)+'</span><span><small>'+k+'/'+n+'</small><strong>'+pct+'</strong></span></div><div class="track"><i style="width:'+pct+'"></i></div></div>'
+  return '<div class="score"><div class="row"><span>'+rowTitle(l)+'</span><span><small>'+k+'/'+n+'</small><strong>'+pct+'</strong></span></div><div class="track"><i style="width:'+pct+'"></i></div></div>'
  }).join("")
  let gained=0,lost=0
  for(const id of ids) for(const s of data.seeds){
@@ -226,14 +269,17 @@ function drawSummary(){
   if(after&&!before) gained++
   if(before&&!after) lost++
  }
- const from=(turn+30)%360,to=(turn+180)%360
+ const from=(turn+30)%360,to=(turn+(isSwap()?third:180))%360
  el("story").textContent=text("Moving one camera from "+from+"° to "+to+"° corrects "+gained+" and loses "+lost+" of the "+n+" matched predictions. The other two cameras stay in place.",
   "只把一台相机从 "+from+"° 移到 "+to+"°，另外两台相机不动。在 "+n+" 组配对预测中，"+gained+" 次由错转对，"+lost+" 次由对转错。")
+ if(isSwap() && third===30)el("story").textContent=text("The first and third rows use the same views. This is a check that reordering does not change max pooling.","第一行和第三行使用相同的三张图，可以检验相同输入的预测是否一致。")
  el("overall").textContent=text("Average over all 12 starts","全部 12 个起点的平均结果")
- el("averages").innerHTML=layouts.map(l=>'<tr><td>'+title(l)+'</td><td>'+total(l)+' / '+(n*12)+'</td><td><b>'+percent(total(l),n*12)+'</b></td></tr>').join("")
+ el("averages").innerHTML=visible().map(l=>'<tr class="'+(isSwap()?(l==="opposite"?"swap":"neutral"):"")+'"><td>'+rowTitle(l)+'</td><td>'+total(l)+' / '+(n*12)+'</td><td><b>'+percent(total(l),n*12)+'</b></td></tr>').join("")
  el("limit").textContent=text("The same desks appear at every start. Uniform has four distinct triples, each used three times.","各起点用的是同一批书桌。均匀布局有四组不同的角度，每组出现三次。")
- el("choose").textContent=text("Turn all three cameras","转动整组三台相机")
+ if(isSwap())el("limit").textContent=text("The 684 decisions reuse 19 desks. The two-view input is a diagnostic on the three-view model.","684 次判断来自 19 张书桌。两张图用的仍是三视角模型。")
+ el("choose").textContent=text("Rotate the cameras together","一起转动相机")
  el("footnote").textContent=text("Counts show correct opposite-pair predictions at each start.","按钮下方是对向布局在该起点的正确次数。")
+ if(isSwap())el("footnote").textContent=text("Correct predictions in the bottom row at each start.","每个起点下方显示第三行的正确次数。")
  for(const button of el("starts").children) button.setAttribute("aria-pressed",Number(button.value)===turn)
  for(const button of el("seed").children) button.setAttribute("aria-pressed",Number(button.value)===seed)
 }
@@ -248,20 +294,32 @@ function render(){
  el("seedLabel").textContent=text("Shown seed","显示种子")
  el("rotateLabel").textContent=text("Start","起点")
  el("source").textContent=text("ModelNet10 validation desks. Precomputed max-pooling predictions. The first view may face any side.","ModelNet10 验证集书桌。结果来自最大池化模型的已保存预测。0° 未必是正面。")
- el("run").textContent=training==="random"?data.name:data.balanced
- if(data.balanced){
+ el("run").textContent=training==="random" || isSwap()?data.name:data.balanced
+ el("newMenu").hidden=!(isSwap() && data.positions)
+ el("newLabel").textContent=text("Third offset","第三台偏移")
+ el("third").value=third
+ if(isSwap()){
+  el("question").textContent=text("What does the third camera change?","第三张图改变了什么？")
+  el("lead").textContent=text("Keep the first two columns fixed. The last row places camera three at the selected angle relative to the start.","固定前两列。第一行加一张相邻视角，中间一行去掉它。最后一行的第三台相机可以相对起点转动。")
+  el("caseA").textContent=text("desk_0143 · Sofa → Desk","desk_0143 · 沙发 → 书桌")
+  el("caseB").textContent=text("desk_0116 · Desk → Table","desk_0116 · 书桌 → 普通桌")
+ }
+ if(modes.length>1){
   el("trainMenu").hidden=false
-  el("trainLabel").textContent=text("Trained on","训练布局")
+  el("trainLabel").textContent=text("Experiment","对照实验")
   el("trainNote").hidden=false
   el("trainNote").textContent=training==="random"
    ?text("Random triples, best validation epoch of 35. Switch to a fixed layout to inspect the 36-epoch study.","随机三视角模型采用 35 轮中验证表现最好的一轮。切换训练布局，可查看另一次 36 轮的对照实验。")
    :text("Matched training. Each camera appeared nine times per object. All heads use epoch 36. Compare the three fixed training layouts with one another.","每件物体的每个视角恰好出现 9 次。三种固定训练布局都使用第 36 轮的模型，可互相比较。")
+  if(isSwap())el("trainNote").textContent=text("Same max3 head in every row. P(desk) is the softmax score for the desk class at the shown seed. The count uses all three seeds.",
+    "三行都用同一个 max3 分类头。书桌分数是当前种子下书桌这一类的 softmax 值。正确次数则统计全部 3 个种子。")
+  if(training==="random" && !data.balanced)el("trainNote").textContent=text("Random triples, best validation epoch of 35.","随机三视角模型采用 35 轮中验证表现最好的一轮。")
   for(const option of el("training").options){
-   option.textContent=option.value==="random"?text("Random · 35","随机组合 · 35 轮"):title(option.value)+text(" · 36"," · 36 轮")
+   option.textContent=option.value==="swap"?text("Remove / swap · 35","移除或替换 · 35 轮"):option.value==="random"?text("Random · 35","随机组合 · 35 轮"):title(option.value)+text(" · 36"," · 36 轮")
   }
   el("training").value=training
  }
- counts=Object.fromEntries(layouts.map(l=>[l,starts.map(a=>count(l,a))]))
+ counts=Object.fromEntries(visible().map(l=>[l,starts.map(a=>count(l,a))]))
  for(const button of el("starts").children){
   button.querySelector("small").textContent=counts.opposite[button.value/30]+"/"+n
  }
@@ -269,14 +327,18 @@ function render(){
  drawSummary()
 }
 for(const id of ids) el("desk").add(new Option(id,id))
-for(const layout of ["random",...layouts]) el("training").add(new Option(layout,layout))
+el("caseA").onclick=()=>showExample("desk_0143")
+el("caseB").onclick=()=>showExample("desk_0116")
+for(const d of optionsThird)el("third").add(new Option("+"+d+"°",d))
+el("third").onchange=()=>{third=Number(el("third").value);render()}
+for(const layout of modes) el("training").add(new Option(layout,layout))
 el("training").onchange=()=>{training=el("training").value;render()}
 el("desk").value=ids.includes(params.get("id"))?params.get("id"):first
 el("desk").onchange=drawViews
 el("lang").onclick=()=>{zh=!zh;render()}
 el("prev").onclick=()=>{turn=(turn+330)%360;render()}
 el("next").onclick=()=>{turn=(turn+30)%360;render()}
-el("reset").onclick=()=>{turn=0;seed=data.seeds[0];training="random";el("desk").value=first;render()}
+el("reset").onclick=()=>{turn=0;third=180;seed=data.seeds[0];training="random";el("desk").value=first;render()}
 for(const s of data.seeds){
  const button=document.createElement("button")
  button.value=s;button.textContent=s

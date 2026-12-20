@@ -17,6 +17,8 @@ import torch
 
 from balanced import camera_indices, schedule
 from check_balanced import check_predictions, paired_totals
+from desk_swap import camera_groups
+from desk_sweep import OFFSETS, totals, triple
 from desk_angles import ANGLES, count_desks, save_or_check
 from evaluate import paired_interval
 from inspect_views import count_cases
@@ -33,6 +35,7 @@ from split_groups import best_overlap, make_groups, possible_matches
 from train import random_views, run_one
 from tools.check_desks import paired_results
 from tools.check_results import check_score
+from tools.check_swap import check_pairs, compare, paired_gap, summarize
 
 
 class ViewTests(unittest.TestCase):
@@ -134,6 +137,90 @@ class ViewTests(unittest.TestCase):
             self.assertEqual(set(a) & set(b), {start, (start + 2) % 12})
             self.assertEqual(set(b) - set(a), {(start + 6) % 12})
         self.assertEqual(opposite[-1], [11, 1, 5])
+
+    def test_retained_pair_wraps_and_keeps_its_order(self):
+        self.assertEqual(camera_groups(11), {"adjacent": [11, 0, 1], "pair": [11, 1], "opposite": [11, 1, 5]})
+        for start in range(12):
+            groups = camera_groups(start)
+            for layout in ["adjacent", "opposite"]:
+                self.assertEqual(groups[layout], make_layouts(ANGLES[layout])[start])
+                self.assertTrue(set(groups["pair"]) < set(groups[layout]))
+
+    def test_swap_keeps_all_eight_possible_outcomes(self):
+        rows = []
+        for near in ["sofa", "desk"]:
+            for pair in ["table", "desk"]:
+                for far in ["table", "desk"]:
+                    rows.append(dict(id="d", adjacent=near, pair=pair, opposite=far))
+        patterns, desks = summarize(rows)
+        self.assertEqual(len(patterns), 8)
+        self.assertEqual(set(patterns.values()), {1})
+        self.assertEqual(desks["d"], dict(trials=8, adjacent=4, pair=4, opposite=4))
+
+    def test_swap_requires_both_original_triples_and_every_pair(self):
+        reference, rows = [], []
+        for start in range(0, 360, 30):
+            for layout, angles in ANGLES.items():
+                a, b, c = [(start + offset) % 360 for offset in angles]
+                reference.append(dict(id="d", seed=17, start=start, truth="desk", prediction="desk",
+                                      layout=layout, a=a, b=b, c=c))
+            rows.append(dict(id="d", seed=17, start=start, truth="desk", adjacent="desk", pair="table",
+                             opposite="desk", p_desk_adjacent=.95, p_desk_pair=.23, p_desk_opposite=.8))
+        check_pairs(rows, reference, ["d"], [17])
+        for bad in [rows[:-1], rows + [rows[0]]]:
+            with self.assertRaises(ValueError):
+                check_pairs(bad, reference, ["d"], [17])
+        for change in [dict(pair="unknown"), dict(p_desk_pair=float("nan")), dict(p_desk_pair=.9),
+                       dict(opposite="table", p_desk_opposite=.3), dict(p_desk_adjacent=.01)]:
+            with self.assertRaises(ValueError):
+                check_pairs([dict(rows[0], **change)] + rows[1:], reference, ["d"], [17])
+
+    def test_swap_replay_checks_scores_and_labels(self):
+        row = dict(id="d", start=30, pair="desk", p_desk_pair="0.701")
+        compare([row], [dict(row, p_desk_pair="0.70101")])
+        for change in [dict(pair="chair"), dict(p_desk_pair="0.702"), dict(p_desk_pair="nan")]:
+            with self.assertRaises(ValueError):
+                compare([row], [dict(row, **change)])
+
+    def test_desk_bootstrap_resamples_objects(self):
+        # One desk supplies many more rows but each desk has the same weight.
+        desks = {"a": dict(adjacent=0, opposite=1, trials=1),
+                 "b": dict(adjacent=100, opposite=0, trials=100),
+                 "c": dict(adjacent=2, opposite=2, trials=3)}
+        result = paired_gap(desks)
+        self.assertEqual(result[0], 0)
+        self.assertEqual(result[-2:], (-50, 50))
+        self.assertEqual(result, paired_gap(dict(reversed(desks.items()))))
+
+    def test_sweep_uses_every_unused_position_once(self):
+        for start in range(0, 360, 30):
+            positions = [triple(start, d) for d in OFFSETS]
+            self.assertEqual(len(positions), 10)
+            self.assertEqual({tuple(group[:2]) for group in positions}, {(start, (start + 60) % 360)})
+            missing = set(range(0, 360, 30)) - {start, (start + 60) % 360}
+            self.assertEqual({group[2] for group in positions}, missing)
+        for a, d in [(0, 0), (0, 60), (0, 45), (15, 180), (-30, 150)]:
+            with self.assertRaises(ValueError):
+                triple(a, d)
+
+    def test_sweep_reuses_the_same_triples_after_rotation(self):
+        # +120 and +300 trace out the same sets of three views at different starts.
+        a = [sorted(triple(x, 120)) for x in range(0, 360, 30)]
+        b = [sorted(triple(x, 300)) for x in range(0, 360, 30)]
+        self.assertEqual(sorted(a), sorted(b))
+        self.assertEqual(triple(330, 210), [330, 30, 180])
+
+    def test_sweep_rejects_incomplete_or_changed_results(self):
+        row = dict(id="sample", seed=17, start=330, truth="desk")
+        pair = dict(row, adjacent="desk", opposite="desk", p_desk_adjacent=".5", p_desk_opposite=".5")
+        for d in OFFSETS:
+            row[f"view_{d}"] = "desk"
+            row[f"p_{d}"] = ".5"
+        self.assertEqual(totals([row], [pair])["sample"][180], 1)
+        for bad in [[], [row, row], [dict(row, view_180="table")],
+                    [dict(row, p_150="nan")], [dict(row, view_210="invalid")]]:
+            with self.assertRaises(ValueError):
+                totals(bad, [pair])
 
     def test_training_exposes_every_camera_nine_times(self):
         n = 13

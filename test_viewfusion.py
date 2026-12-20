@@ -18,7 +18,7 @@ import torch
 from balanced import camera_indices, schedule
 from check_balanced import check_predictions, paired_totals
 from desk_swap import camera_groups
-from desk_sweep import OFFSETS, totals, triple
+from desk_sweep import OFFSETS, summarize as sweep_summary, totals, triple
 from desk_angles import ANGLES, count_desks, save_or_check
 from evaluate import paired_interval
 from inspect_views import count_cases
@@ -221,6 +221,17 @@ class ViewTests(unittest.TestCase):
                     [dict(row, p_150="nan")], [dict(row, view_210="invalid")]]:
             with self.assertRaises(ValueError):
                 totals(bad, [pair])
+
+    def test_sweep_on_validation_only_does_not_require_test_evaluation(self):
+        desk = {angle: 1 for angle in OFFSETS}
+        desk["n"] = 3
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            folder = Path(tmp)
+            rows = sweep_summary(folder, {"a": desk, "b": desk})
+            self.assertEqual(rows, [[angle, 2, 6, None] for angle in OFFSETS])
+            (folder / "angles.csv").write_text("a,b,c,validation\n0,30,60,0.9\n")
+            with self.assertRaises(ValueError):
+                sweep_summary(folder, {"a": desk, "b": desk})
 
     def test_training_exposes_every_camera_nine_times(self):
         n = 13

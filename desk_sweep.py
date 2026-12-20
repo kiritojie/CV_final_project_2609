@@ -68,17 +68,24 @@ def totals(rows, pairs):
 def summarize(folder, by_desk):
     # 全部类别只读取已有的验证准确率。没有使用测试集结果来挑角度。
     rates = {}
-    for row in read_rows(folder / "angles.csv"):
-        key = tuple(int(row[k]) for k in "abc")
-        rates[key] = float(row["validation"])
+    angles = folder / "angles.csv"
+    if angles.is_file():
+        for row in read_rows(angles):
+            key = tuple(int(row[k]) for k in "abc")
+            rates[key] = float(row["validation"])
+        if len(rates) != 220:
+            raise ValueError("Expected all 220 validation layouts")
+    else:
+        print("No angles.csv yet. Showing validation desks only.")
     n = sum(desk["n"] for desk in by_desk.values())
     print("Offset   Desks correct   Desk recall   All validation objects")
     results = []
     for d in OFFSETS:
         groups = [tuple(sorted(triple(a, d))) for a in range(0, 360, 30)]
-        overall = sum(rates[group] for group in groups) / len(groups)
+        overall = sum(rates[group] for group in groups) / len(groups) if rates else None
+        context = f"{overall:.2%}" if rates else "n/a"
         hits = sum(desk[d] for desk in by_desk.values())
-        print(f"{d:4}°     {hits:4}/{n}         {hits/n:.2%}          {overall:.2%}")
+        print(f"{d:4}°     {hits:4}/{n}         {hits/n:.2%}          {context}")
         results.append([d, hits, n, overall])
 
     changes = []

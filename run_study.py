@@ -68,11 +68,13 @@ def full_run(name):
     run("desk_angles.py", "--name", name, "--from-pack")
     run("check_balanced.py", "--name", matched, "--from-pack")
     run("desk_swap.py", "--name", name, "--save")
+    # evaluate.py 先生成 angles.csv，之后可把书桌结果与整体验证准确率并排显示。
+    run("evaluate.py", "--name", name)
     run("desk_sweep.py", "--name", name, "--from-pack", "--save")
     run("plot_swap.py", "--name", name)
     run("desk_demo.py", "--name", name, "--balanced", matched, "--swap")
 
-    for script in ["evaluate.py", "followup.py", "rotation.py"]:
+    for script in ["followup.py", "rotation.py"]:
         run(script, "--name", name)
     # 保留已有样例包。第一次从原始数据运行时才建立样例。
     make = [] if (ROOT / "samples/features24.pt").is_file() else ["--make-pack"]

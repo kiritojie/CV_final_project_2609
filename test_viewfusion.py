@@ -33,6 +33,7 @@ from rotation import rotations
 from sample import compare_rows, index_images, keep_sheet, load_pack, read_sheet, write_sheet
 from split_groups import best_overlap, make_groups, possible_matches
 from train import random_views, run_one
+from turn_check import compare_turns, csv_text, group_interval, verify_starts
 from tools.check_desks import paired_results
 from tools.check_results import check_score
 from tools.check_swap import check_pairs, compare, paired_gap, summarize
@@ -109,6 +110,60 @@ class ViewTests(unittest.TestCase):
                 "max1_s17": np.array([[2, 3, 3], [1, 2, 2]]),
                 "max3_s17_all": np.array([[1], [3]])}
         self.assertEqual(count_cases(data, [17], [(0, 1, 2)]), (2, 1, 1, 1))
+
+    def test_turn_wraps_to_first_view(self):
+        labels = np.zeros((1, 1, 24), dtype=int)
+        labels[0, 0, -1] = 1
+        pred = dict(adjacent=labels, uniform=np.zeros_like(labels))
+        with redirect_stdout(io.StringIO()):
+            rows, gaps = compare_turns(pred, np.array([0]))
+        self.assertEqual((rows[23]["start"], rows[23]["end"]), (345, 0))
+        self.assertEqual(rows[23]["recovered"], 1)
+        self.assertEqual(rows[22]["lost"], 1)
+        self.assertAlmostEqual(gaps[0], 2 / 24)
+
+    def test_a_label_change_can_still_be_two_errors(self):
+        labels = np.ones((1, 1, 24), dtype=int)
+        labels[0, 0, 1] = 2
+        with redirect_stdout(io.StringIO()):
+            rows, _ = compare_turns(dict(adjacent=labels, uniform=labels), np.array([0]))
+        self.assertEqual(rows[0]["label_changed"], 1)
+        self.assertEqual(rows[0]["both_wrong"], 1)
+        self.assertEqual(rows[0]["lost"] + rows[0]["recovered"], 0)
+
+    def test_turn_table_matches_per_object_comparison(self):
+        rng = np.random.default_rng(460)
+        truth = np.array([0, 1, 0, 1, 0])
+        labels = {key: rng.integers(0, 2, (3, 5, 24)) for key in ["adjacent", "uniform"]}
+        with redirect_stdout(io.StringIO()):
+            rows, gaps = compare_turns(labels, truth)
+        self.assertEqual(len(rows), 48)
+        self.assertEqual(len(list(csv.DictReader(io.StringIO(csv_text(rows))))), 48)
+        right = {}
+        for layout in labels:
+            part = [row for row in rows if row["layout"] == layout]
+            for row in part:
+                self.assertEqual(row["correct"], row["both_right"] + row["lost"])
+                self.assertEqual(row["total"], row["correct"] + row["both_wrong"] + row["recovered"])
+            right[layout] = sum(row["both_right"] for row in part)
+            self.assertEqual(sum(row["lost"] for row in part), sum(row["recovered"] for row in part))
+        self.assertAlmostEqual(gaps.mean(), (right["uniform"] - right["adjacent"]) / (3 * 5 * 24))
+
+    def test_turn_reference_rejects_missing_duplicate_or_shifted_rows(self):
+        rows = [dict(layout="adjacent", start=15, total=4, correct=3)]
+        ref = dict(layout="adjacent", turn="15", grid_offset="15", accuracy="0.75")
+        verify_starts(rows, [ref])
+        for bad in [[], [ref, ref], [dict(ref, accuracy="0.5")], [dict(ref, grid_offset="0")],
+                    [ref, dict(ref, turn="45")]]:
+            with self.assertRaises(ValueError):
+                verify_starts(rows, bad)
+
+    def test_turn_interval_matches_the_main_group_bootstrap(self):
+        config = dict(bootstrap_seed=460, bootstrap_resamples=500)
+        gaps = np.array([0.5, -0.25, 0, 0.75, -0.25])
+        groups = ["a", "a", "b", "c", "d"]
+        interval, _ = paired_interval(gaps, groups, config)
+        np.testing.assert_allclose(group_interval(gaps, groups, config), interval)
 
     def test_camera_indices_and_full_rotations(self):
         self.assertEqual(angle_indices([345, 0, 30]), [23, 0, 2])

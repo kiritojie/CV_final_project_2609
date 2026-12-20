@@ -1,0 +1,514 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-zh="ViewFusion · CS460 项目工作台">ViewFusion · CS460 project</title>
+<style>
+:root{--ink:#153238;--teal:#006b5b;--muted:#506568;--line:#d4ded9;--paper:#f5f6f1}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main,header,footer{width:min(1140px,92%);margin:auto}header,footer,.line,nav,.buttons{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{min-height:71px;border-bottom:1px solid var(--line);padding:12px 0}
+.brand{font:bold 21px 'Segoe UI',sans-serif;display:flex;align-items:center;gap:11px;letter-spacing:-.7px}
+.brand svg{width:34px;height:34px}.brand small{padding-left:13px;border-left:1px solid var(--line);font-size:13px;letter-spacing:.4px;color:var(--muted)}
+nav{gap:20px}a{color:var(--teal);text-underline-offset:4px;text-decoration-thickness:1px}
+nav a{font-size:14px;font-weight:600;text-decoration:none}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,3.4vw,48px);line-height:1.25;letter-spacing:-1.6px;margin:8px 0 14px}h2{font-size:23px;line-height:1.4;letter-spacing:-.6px}h3{font-size:17px;margin-bottom:7px}
+p{color:var(--muted)}.k{font-size:12px;color:var(--teal);font-weight:700;letter-spacing:1.45px}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:4%;align-items:center;padding:36px 0}
+.hero .info>p{font-size:16px;max-width:510px;line-height:1.85}
+.buttons{justify-content:start;margin-top:21px;gap:10px}.btn{display:inline-block;border-radius:7px;text-decoration:none;border:1px solid #adc0b8;padding:9px 15px;color:var(--ink);background:white;font-weight:600}
+.primary{color:white;background:var(--teal);border-color:var(--teal)}button{font:inherit;cursor:pointer}
+button:hover,.btn:hover{box-shadow:0 3px 12px #22383116;transform:translateY(-1px)}
+a:focus-visible,button:focus-visible{outline:3px solid #bf6723;outline-offset:3px}
+.card{background:white;border:1px solid var(--line);border-radius:15px;padding:21px 23px;min-width:0}
+.picture{background-image:url("samples/images/desk_0205.png");background-size:600% 400%;aspect-ratio:1;background-repeat:no-repeat;margin:auto;max-width:154px}
+#photos{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;line-height:1;font-size:13px;color:var(--muted);margin:3px 0 13px}
+.tag{font-size:13px;font-weight:600;color:var(--muted)}
+#prediction{font-weight:700}
+#tabs{display:flex;gap:5px;background:#eaf0ed;padding:4px;border-radius:9px}
+#tabs button{color:#425b5d;flex:1;border:0;background:transparent;border-radius:6px;font-size:14px;padding:7px 1px;white-space:nowrap}
+#tabs button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #15323820;color:#005348;font-weight:700}
+#explain{font-size:13px;margin-top:11px;min-height:42px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:19px;margin-bottom:28px}
+.grid .card{padding:24px 26px;display:flex;flex-direction:column}.grid .buttons{margin-top:auto;padding-top:17px}
+.grid h2{margin:5px 0 10px}.grid p{font-size:14px}
+.sample{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+.sample div{padding:9px 11px;background:#f0f4f2;border-radius:6px;min-width:0}.sample .point{background:#e2f2eb}
+.sample small{font-size:12px;color:#456463;display:block}.sample strong{font-weight:650;letter-spacing:-.7px;font-size:clamp(20px,1.95vw,27px);color:#144653}
+.sample .point strong{color:var(--teal)}.methods{padding:22px 25px 23px}
+.methods p{margin-top:5px;font-size:14px}
+code{font:14px/1.5 Consolas,'Courier New',monospace;overflow-wrap:anywhere}
+.method{display:grid;grid-template-columns:1.03fr 1.9fr .78fr;gap:19px;align-items:center;border-top:1px solid var(--line);padding:14px 0}
+.method p{margin:0}.method:first-of-type{margin-top:13px}
+.cmd{margin:12px 0;padding:14px 16px;border-radius:7px;color:#e0f4ec;background:#15363c}
+.cmd code{display:block;line-height:1.65}
+footer{border-top:1px solid var(--line);margin-top:28px;padding:18px 0 30px;color:var(--muted);font-size:13px}
+@media(max-width:850px){.hero{grid-template-columns:1fr;padding:26px 0;gap:23px}.hero .info>p{max-width:none}.grid{grid-template-columns:1fr}.method{grid-template-columns:1fr;gap:4px}.sample div{padding:10px}
+ .sample strong{font-size:24px}.card,.grid .card{padding:18px}.hero .card{margin:auto;width:100%}}
+@media(max-width:500px){nav{gap:15px}.brand{font-size:18px}header{gap:9px}.sample div{padding:8px 5px}.sample strong{font-size:19px}.sample small{font-size:11px}#tabs button{font-size:12px}.buttons{gap:8px}.btn{font-size:14px;padding:8px 12px}.line{gap:4px}.tag{font-size:12px}.hero .info>p{font-size:15px}.grid h2,h2{font-size:21px}.method{padding:12px 0}}
+.experiment{margin-bottom:25px;padding:23px 26px}
+.experiment h2{margin:4px 0 10px}
+.experiment p,.experiment label,.experiment .buttons{font-size:14px}
+.experiment .buttons{margin-top:12px;gap:14px}
+.chartWrap{display:grid;grid-template-columns:1.08fr 1fr;gap:31px;align-items:center;margin:17px 0 3px}
+.chartWrap>div{min-width:0}
+.pills{display:flex;gap:3px;background:#e8efeb;padding:4px;border-radius:9px;flex-wrap:wrap}
+.pills button{padding:6px 10px;font-size:13.5px;color:#415951;font-weight:600;background:transparent;border:none;border-radius:6px}
+.pills [aria-pressed=true]{background:white;box-shadow:0 1px 4px #15323820;color:#005348}
+label select,.smallBtn{font:inherit;font-size:14px;border-radius:6px;border:1px solid #b6c7c2;color:var(--ink);background:#fff;padding:6px 8px;cursor:pointer}
+select:focus-visible,input:focus-visible{outline:3px solid #bf6723;outline-offset:3px}
+.matrix{width:100%;table-layout:fixed;font-size:15px;border-spacing:4px;line-height:1.35}
+.matrix th{font-weight:500;font-size:13px;color:#3a575c;padding:5px 0}
+.matrix td{text-align:center;font-weight:650;padding:13px 2px;border-radius:6px}
+.matrix thead th:first-child{color:#556d68;font-size:12px}
+#matrixCaption{margin:5px 0;color:#526869;font-size:13px}
+#effectText{margin-bottom:9px}
+.compareText h3{color:#005e52;margin-bottom:6px;font-weight:650}
+.details{padding-top:13px;border-top:1px solid var(--line)}
+.traces .line{justify-content:start;gap:12px}
+.traces label{display:flex;align-items:center;gap:7px}
+#status{font-size:13px;color:#526869}
+#status.bad{color:#963b1c}
+.trace{display:block;width:100%;cursor:crosshair;touch-action:pan-y;user-select:none}
+.epochGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 13px}
+.epochGrid div{background:#eef4f1;padding:8px 11px;border-radius:6px}
+.epochGrid b{color:#153238;font-size:21px;display:block}
+.epochGrid span{font-size:13px;color:#456463}
+#epoch{min-width:70px;flex:1;accent-color:var(--teal);cursor:pointer}
+#notes{min-height:45px}
+#runPath{display:block;font-size:13px;overflow-wrap:anywhere;color:#48675f;margin:8px 0}
+.epochControls{display:flex;align-items:center;gap:9px;margin-top:12px}
+.epochControls button{padding:4px 11px}
+#peak{font-size:14px;font-weight:650;color:var(--teal)}
+#logBlock .chartWrap{grid-template-columns:1.17fr 1fr;margin-top:15px;gap:34px}
+#logBlock .buttons{margin-top:14px}
+#logBlock .smallBtn:disabled{opacity:.5;cursor:auto}
+#metricToggle button:disabled{opacity:.5;box-shadow:none;transform:none;cursor:default}
+@media(max-width:900px){.chartWrap,#logBlock .chartWrap{grid-template-columns:1fr;gap:17px}.experiment{padding:18px}.matrix{max-width:660px;margin:auto}.chartWrap p#matrixCaption{text-align:center}.trace{max-width:680px;margin:auto}}
+@media(max-width:520px){.experiment{padding:16px 14px}.matrix{font-size:13px;border-spacing:2px}.matrix td{padding:10px 0}.matrix th,.matrix thead th:first-child{font-size:11px}.matrix th:first-child{width:21%}.pills button{padding:4px 7px;font-size:13px}.traces .line{gap:9px}.epochGrid b{font-size:18px;letter-spacing:-.5px}.epochGrid div{padding:7px}.epochGrid span{font-size:12px}.epochGrid{gap:5px}.chartWrap{margin-top:10px}.experiment .buttons{gap:11px}.smallBtn{font-size:13px}#metricToggle{margin-top:6px}#runPath{font-size:12px}.traces label{font-size:13px;flex-wrap:wrap}label select{font-size:13px}.experiment #status{font-size:12px}}
+#sweep .dial{display:grid;grid-template-columns:154px 1fr;gap:23px;align-items:center}
+#sweep .dial>div{min-width:0}#dial{width:100%;max-width:160px;display:block}
+#angles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:11px 0 0}
+#angles button{border:1px solid #c4d1ca;border-radius:6px;background:white;font:600 14px/1.3 'Segoe UI',sans-serif;color:#25454a;padding:9px 3px}
+#angles button[aria-pressed=true]{background:#075f58;color:white;border-color:#075f58}
+#angles small{display:block;font-size:12px;font-weight:400;margin-top:4px}
+#sweep .buttons{justify-content:flex-start;gap:14px}#sweep .chartWrap{grid-template-columns:1.13fr 1fr;gap:28px}
+#sweep details{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--teal)}
+#sweep summary{cursor:pointer;font-weight:600}
+#sweep details img{width:min(100%,830px);display:block;margin:15px auto 9px}
+#offsetInfo{margin-top:9px;min-height:44px}#angleTitle{color:#075f58}
+#angleSummary{display:block;color:#1a4043;font:600 16px/1.6 'Segoe UI','Microsoft YaHei',sans-serif}
+#logBlock #runPath{min-height:38px}
+@media(max-width:1050px){#sweep .dial{grid-template-columns:120px 1fr;gap:16px}#sweep .chartWrap{gap:19px}}
+@media(max-width:930px){#sweep .chartWrap{grid-template-columns:1fr}#dial{max-width:130px}#sweep .dial{grid-template-columns:140px 1fr}}
+@media(max-width:550px){#sweep .dial{display:block}#dial{margin:0 auto 14px;width:135px}#angles{gap:4px}#angles button{font-size:13px}
+#angles small{font-size:11px}#angleSummary{font-size:15px}#sweep .buttons{gap:8px}nav{column-gap:14px;row-gap:6px}}
+#lang{border:1px solid #8cafaa;border-radius:20px;padding:5px 16px;background:transparent;color:var(--teal);font:600 14px/1.5 'Segoe UI','Microsoft YaHei',sans-serif}
+#lang:hover{background:#fff}
+nav{column-gap:16px}#turns .chartWrap{margin-top:6px}#turns .sample{margin:7px 0 10px}
+#turns h2{margin-bottom:7px}.sample small{overflow-wrap:anywhere}
+html:lang(en) .info h1{font-size:clamp(30px,3.8vw,48px);line-height:1.11;max-width:510px;text-wrap:balance}
+html:lang(en) .info>p{line-height:1.65}html:lang(en) h2{text-wrap:balance}
+#tabs button{white-space:normal;min-width:0;line-height:1.35}
+@media(max-width:960px){nav{gap:9px}header{position:relative}#lang{position:absolute;top:13px;right:0}.brand{padding-right:84px}}
+@media(max-width:575px){nav a{font-size:13px}.brand small{display:none}#lang{top:10px}#tabs button{font-size:12px}.epochGrid div{padding:5px}.epochGrid b{font-size:16px}.matrix th{overflow-wrap:anywhere}.buttons .btn{padding:7px 9px}.hero .buttons{gap:7px}#turns .sample small{font-size:11px}.hero .info>p{font-size:15px}}
+@media(max-width:370px){.epochGrid b{font-size:14px}.epochGrid span{font-size:11px}.matrix th,.matrix thead th:first-child{font-size:10px}.pills button{padding:5px 6px}}
+[hidden]{display:none !important}
+</style></head><body>
+<header><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><g fill="none" stroke="#0d6259" stroke-width="2"><circle cx="18" cy="18" r="14"/><path d="M18 32V18L30.1 11M18 18L5.9 11"/></g><g fill="#0d6259"><circle cx="18" cy="32" r="4"/><circle cx="30.1" cy="11" r="4"/><circle cx="5.9" cy="11" r="4"/></g></svg>ViewFusion<small data-zh="CS460 &nbsp; / &nbsp; 实验工作台">CS460 &nbsp; / &nbsp; Study</small></div>
+<nav><a href="README.md" data-zh="运行说明">Run guide</a><a href="#turns" data-zh="转动 15°">15° turn</a><a href="#sweep" data-zh="选角度">Camera angles</a><a href="#matched" data-zh="相机对照">Training layouts</a><a href="#logBlock" data-zh="训练曲线">Training curves</a><a href="#learn" data-zh="代码练习">Code</a><a href="https://github.com/kiritojie/CV_final_project_2609" target="_blank" rel="noreferrer">GitHub ↗</a><button type="button" id="lang" lang="zh-Hans">中文</button></nav></header>
+<main>
+<section class="hero">
+<div class="info"><span class="k" data-zh="MODELNET10 &nbsp; / &nbsp; 多视角识别">MODELNET10 &nbsp; / &nbsp; MULTI-VIEW RECOGNITION</span>
+<h1><span data-zh="只拍三张，">Three views.</span><br><span data-zh="相机应该放在哪里？">Where should the cameras go?</span></h1>
+<p data-zh="同一张书桌，从一侧看像床头柜。换一个角度，桌下的开口露了出来。保持模型和照片数量不变，看看相机间距怎样影响判断。">From one side, this desk looks like a night stand. Another view reveals the opening underneath. Keep the model and the number of images fixed and change the camera spacing.</p>
+<div class="buttons"><a class="btn primary" href="ViewFusion.pdf" target="_blank" data-zh="打开英文报告 ↗">Read the report ↗</a><a class="btn" href="ViewFusion_edit.html" target="_blank" data-zh="编辑报告">Edit report</a><a class="btn" href="TurnLab.html" target="_blank" data-zh="转动 15° ↗">Try a 15° turn ↗</a><a class="btn" href="Explorer.html" target="_blank" data-zh="3D 探索 ↗">3D explorer ↗</a></div>
+</div>
+<div class="card" id="case">
+<div class="line"><span class="tag" data-zh="desk_0205 &nbsp; / &nbsp; 真实类别为书桌">desk_0205 &nbsp; / &nbsp; True class is desk</span><span id="prediction" role="status"></span></div>
+<p id="missingImages" hidden data-zh="准备数据后运行 sample.py 即可显示三个视角。">Run sample.py with the dataset to display the three views.</p><div id="photos"></div><div id="tabs"><button aria-pressed="true" data-zh="相邻 30°">Adjacent 30°</button><button data-zh="均匀 120°">Uniform 120°</button><button data-zh="均匀再转 15°">Turn by 15°</button></div>
+<p id="explain"></p>
+</div>
+</section>
+<div class="grid">
+<article class="card">
+<span class="k" data-zh="01 &nbsp; 正式测试集 &nbsp; / &nbsp; 908 件物体">01 &nbsp; TEST SET &nbsp; / &nbsp; 908 OBJECTS</span>
+<h2 data-zh="均匀拍摄平均多认对多少？">How much does uniform spacing help?</h2>
+<p data-zh="两组三视角都用相同的分类头。先在每件物体上平均不同起点和种子的结果，再比较两种布局。">Both three-view layouts use the same classifier. Average the results over starts and seeds for each object, then compare the layouts.</p>
+<div class="sample"><div><small data-zh="单视角基线">Single view</small><strong>85.32%</strong></div><div><small data-zh="三个相邻视角">Adjacent</small><strong>89.59%</strong></div><div class="point"><small data-zh="三个均匀视角">Uniform</small><strong>90.98%</strong></div></div>
+<p data-zh="均匀布局比相邻布局高 1.39 个百分点。按轮廓分组重采样得到的 95% 区间为 0.86 到 1.93 个百分点。另去掉与已排除训练形状同组的 94 件后，差距为 1.43 个百分点。">Uniform spacing gained 1.39 percentage points. The 95% interval was 0.86 to 1.93 points when resampling silhouette groups. After excluding 94 test objects grouped with removed training shapes, the gain was 1.43 points.</p>
+<div class="buttons"><a href="runs/run_20261220_100312/figures/rotation.png" target="_blank" data-zh="相机旋转对比">Rotation plot</a> &nbsp; <a href="runs/run_20261220_100312/sample_predictions.csv" data-zh="100 条样例预测">100 sample predictions</a></div>
+</article>
+<article class="card">
+<span class="k" data-zh="02 &nbsp; 35 轮实验 &nbsp; / &nbsp; 验证集的 19 张书桌">02 &nbsp; 35 EPOCHS &nbsp; / &nbsp; 19 VALIDATION DESKS</span>
+<h2 data-zh="把第三台相机移到对面呢？">What if one camera moves to the other side?</h2>
+<p data-zh="固定 0° 和 60°，把 30° 换成 180°。从 0° 开始，每个模型认对 14 张。把整组转动 12 次取平均，结果如下。">Keep 0° and 60° fixed. Move the third camera from 30° to 180°. At a 0° start, each head got 14 of 19 desks right with the new layout. The averages below cover all 12 starts.</p>
+<div class="sample"><div><small data-zh="相邻布局">Adjacent</small><strong>85.53%</strong></div><div class="point"><small data-zh="对向布局">Opposite</small><strong>87.72%</strong></div><div><small data-zh="均匀布局">Uniform</small><strong>88.16%</strong></div></div>
+<p data-zh="对向布局比相邻布局多答对 15 次。把 684 次判断归回 19 张书桌，4 张改善、10 张不变、5 张变差。两个例子中，同样的调整产生了相反的结果。">The opposite layout gained 15 correct predictions over 684 trials. Four desks improved, ten tied and five got worse. The same change helped one example and hurt the other.</p>
+<div class="buttons"><a class="btn primary" href="DeskLab.html?train=swap&amp;id=desk_0143&amp;seed=17&amp;start=30" target="_blank" data-zh="看纠错 ↗">A recovery ↗</a><a class="btn" href="DeskLab.html?train=swap&amp;id=desk_0116&amp;seed=17&amp;start=30" target="_blank" data-zh="看失误 ↗">A new error ↗</a><a href="runs/run_20261220_100312/desk_totals.csv" data-zh="逐件统计">Per desk</a></div>
+</article>
+</div>
+<section id="turns" class="card experiment">
+<span class="k" data-zh="03 &nbsp; 转动 15° &nbsp; / &nbsp; 测试集追加分析">03 &nbsp; ROTATION &nbsp; / &nbsp; EXPLORATORY TEST ANALYSIS</span>
+<div class="chartWrap">
+ <div>
+ <h2 data-zh="整组相机转动 15° 会怎样？">What changes after a 15° turn?</h2>
+ <p data-zh="均匀布局在 24 个起点中有 20 个领先。相邻布局在 210°、225°、240° 和 270° 领先。用同一件物体、同一个模型比较转动前后，每次判断只用三张图。">Uniform spacing led at 20 of 24 starts. Adjacent views led at 210°, 225°, 240° and 270°. Compare the same object and model before and after one step. Each prediction uses three images.</p>
+ <div class="buttons">
+ <a class="btn primary" target="_blank" href="TurnLab.html" data-zh="试转 24 个起点 ↗">Try all 24 starts ↗</a>
+ <a target="_blank" href="TurnLab.html?id=desk_0205&amp;start=0#examples" data-zh="书桌失误 ↗">Desk error ↗</a>
+ <a target="_blank" href="TurnLab.html?id=night_stand_0220&amp;start=0#examples" data-zh="床头柜纠错 ↗">Night stand recovery ↗</a>
+ </div>
+ </div>
+ <div class="compareText">
+ <h3 data-zh="转动前后两次都认对">Correct before and after the turn</h3>
+ <div class="sample"><div><small data-zh="相邻布局">Adjacent</small><strong>86.13%</strong></div><div><small data-zh="均匀布局">Uniform</small><strong>88.02%</strong></div><div class="point"><small data-zh="差值（百分点）">Gain (pp)</small><strong>+1.88</strong></div></div>
+ <p data-zh="用原始计数相减，两次都对的记录多了 1,232 组，每种布局共 65,376 组。差值的 95% 区间为 +1.27 至 +2.51 个百分点。两次都错从 7.84% 降到 6.03%。全部起点都来自同一批 908 件物体。">The gain uses the raw difference of 1,232 pairs out of 65,376 per layout. The 95% interval is +1.27 to +2.51 points. Repeated errors fell from 7.84% to 6.03%. All starts reuse the same 908 objects.</p>
+ <div class="buttons"><a href="experiments/turn15/run_20261220_100312/headings.csv" data-zh="逐起点计数">Counts for all starts</a><a href="turn_check.py" data-zh="复算脚本">Calculation</a></div>
+ </div>
+</div>
+</section>
+<section id="sweep" class="card experiment">
+<span class="k" data-zh="04 &nbsp; 你的角度假设 &nbsp; / &nbsp; 只看验证集">04 &nbsp; THIRD CAMERA &nbsp; / &nbsp; VALIDATION ONLY</span>
+<h2 data-zh="第三台相机一定要正好在对面吗？">Does the third camera have to be exactly opposite?</h2>
+<p data-zh="保留 0° 和 60° 两张图，在剩下十个位置里选一个。下方角度均相对整组相机的起点计算，按钮下的小数字是认对书桌的次数。">Keep the views at 0° and 60°. Pick one of the ten remaining positions relative to the start. The number below each angle counts correct desk predictions.</p>
+<div class="chartWrap">
+ <div class="dial">
+  <svg id="dial" viewBox="-7 -6 178 176" role="img" aria-label="Relative camera positions" data-zh-aria="三台相机的相对位置"></svg>
+  <div><div role="status"><h3 id="angleTitle"></h3><b id="angleSummary"></b></div>
+  <div id="angles" aria-label="Third camera offset" data-zh-aria="第三台相机的偏移角"></div></div>
+ </div>
+ <div class="compareText">
+ <h3 data-zh="把相机往两边各挪一格">One step to either side</h3>
+ <p data-zh="150°、180°、210° 分别认对 602、600、618 次。180° 比两侧的平均值低 1.46 个百分点。按整张书桌重采样，95% 区间从 −4.46 到 +1.02 个百分点。还看不出恰好正对有什么特别优势。">At 150°, 180° and 210°, the model got 602, 600 and 618 cases right. The score at 180° was 1.46 points below the average of its neighbors. The 95% interval from resampling whole desks spans −4.46 to +1.02 points. There is no clear advantage to exact opposition.</p>
+ <p id="offsetInfo" role="status"></p>
+ <div class="buttons"><a id="offsetCase" class="btn primary" target="_blank" href="DeskLab.html?train=swap&amp;id=desk_0143&amp;seed=17&amp;start=30" data-zh="查看实际图片 ↗">View the images ↗</a><a href="experiments/desk_swap/run_20261220_100312/sweep.csv" data-zh="十组原始预测">All ten offsets</a></div>
+ </div>
+</div>
+<details><summary data-zh="为什么总共只多答对 15 次？展开看每张书桌的得失">Why a net gain of 15? See the changes for each desk</summary>
+<img src="experiments/desk_swap/run_20261220_100312/swap.png" alt="Four desks improved, ten tied and five got worse. The change corrected 39 errors and introduced 24." data-zh-alt="4 张书桌提高，10 张不变，5 张下降。纠错 39 次，新增错误 24 次。">
+<p data-zh="左图按书桌统计从 30° 移到 180° 后正确次数的变化。右图把 39 次纠错和 24 次新增错误按只看保留两张图时是否正确分开。39 次纠错里有 12 次原本只看两张就对了，加上相邻视角才出错。684 组判断用的是同一批 19 张书桌。">The left plot shows how each desk changed when the third camera moved from 30° to 180°. The right plot splits 39 recoveries and 24 new errors by the result with just the two retained views. For 12 recoveries, the pair alone was right and adding the adjacent view made it wrong. The 684 trials reuse the same 19 desks.</p>
+<div class="buttons"><a href="DeskLab.html?train=swap&amp;id=desk_0143&amp;seed=17&amp;start=30" target="_blank" data-zh="沙发变书桌 ↗">Sofa to desk ↗</a><a href="DeskLab.html?train=swap&amp;id=desk_0116&amp;seed=17&amp;start=30" target="_blank" data-zh="书桌变普通桌 ↗">Desk to table ↗</a><a href="experiments/desk_swap/run_20261220_100312/decisions.csv" data-zh="保留两张图的对照">Two-view comparison</a></div>
+</details>
+</section>
+<section id="matched" class="card experiment">
+<span class="k" data-zh="05 &nbsp; 匹配训练 &nbsp; / &nbsp; 仅验证集">05 &nbsp; MATCHED TRAINING &nbsp; / &nbsp; VALIDATION ONLY</span>
+<h2 data-zh="如果训练时也固定间距，结果会变吗？">Does the training layout change the result?</h2>
+<p data-zh="把相同的 12 张图重新组合。每个模型训练 36 轮，每件物体的每张图恰好出现 9 次。同一个种子下的三个模型从相同的初始权重出发。下表的每一行只改变验证时的相机位置。">Rearrange the same twelve images. Each model trained for 36 epochs and saw every image nine times per object. Within a seed the three models shared initial weights. Within a row only the validation layout changes.</p>
+<div class="chartWrap">
+<div>
+<div class="line"><div id="subset" class="pills"><button value="all" aria-pressed="true" data-zh="全部 352 件">All 352 objects</button><button value="desk" aria-pressed="false" data-zh="19 张书桌">19 desks</button></div><span class="tag" id="metricLabel"></span></div>
+<table class="matrix" aria-describedby="matrixCaption">
+<thead><tr><th><span data-zh="训练 ↓">Train ↓</span><br><span data-zh="验证 →">Validate →</span></th><th scope="col" data-zh="相邻">Adjacent</th><th scope="col" data-zh="对向">Opposite</th><th scope="col" data-zh="均匀">Uniform</th></tr></thead><tbody id="matrixRows"></tbody>
+</table>
+<p id="matrixCaption"></p></div>
+<div class="compareText"><div role="status"><h3 id="effectTitle"></h3><p id="effectText"></p></div>
+<p class="details" data-zh="固定对向训练和种子 17。第一张书桌上对向布局答对、均匀布局答错，第二张刚好相反。打开后可以逐个查看另外的例子。">Use the head trained on opposite views with seed 17. Only the opposite layout gets the first desk right. Only the uniform layout gets the second right. Open either example to browse the other disagreements.</p>
+<div class="buttons"><a href="DeskLab.html?train=opposite&amp;id=desk_0143&amp;seed=17&amp;start=60" target="_blank" data-zh="对向认对的 desk_0143 ↗">Opposite wins · desk_0143 ↗</a>
+<a href="DeskLab.html?train=opposite&amp;id=desk_0109&amp;seed=17&amp;start=0" target="_blank" data-zh="均匀认对的 desk_0109 ↗">Uniform wins · desk_0109 ↗</a></div>
+</div>
+</div>
+<div class="buttons"><a href="runs/run_20261220_100312_balanced/figures/gains.png" target="_blank" data-zh="损失与区间图">Loss and intervals</a><a href="runs/run_20261220_100312_balanced/scores.csv" data-zh="每个种子的记录">Scores by seed</a><a href="runs/run_20261220_100312_balanced/paired.csv" data-zh="逐物体配对统计">Paired counts</a><a href="balanced.py" data-zh="训练代码">Training code</a></div>
+</section>
+<section id="logBlock" class="card experiment traces">
+<span class="k" data-zh="06 &nbsp; 训练记录 &nbsp; / &nbsp; 原始 CSV">06 &nbsp; TRAINING HISTORY &nbsp; / &nbsp; RAW CSV</span>
+<h2 data-zh="训练损失在降，为什么没选最后一轮？">Loss kept falling. Why stop at an earlier checkpoint?</h2>
+<div class="line"><label><span data-zh="实验">Study</span><select id="logSource"><option value="run_20261220_100312" data-zh="主实验 · 35 轮">Main · 35 epochs</option><option value="run_20261220_100312_balanced" data-zh="相机对照 · 36 轮">Matched · 36 epochs</option></select></label>
+<label><span data-zh="模型">Head</span><select id="head"></select></label><button id="importButton" class="smallBtn" data-zh="打开自己的 history.csv">Open history.csv</button>
+<input hidden type="file" id="csvFile" accept=".csv,text/csv"><span id="status" role="status" data-zh="只在本机读取，不会上传。">This file stays on your device.</span></div>
+<div class="chartWrap">
+<div>
+<div class="line"><div class="pills" id="metricToggle"><button value="loss" aria-pressed="true" data-zh="训练损失">Training loss</button><button value="val" aria-pressed="false" data-zh="验证准确率">Validation accuracy</button></div><small class="tag" id="axis"></small></div>
+<svg viewBox="0 0 550 214" id="trace" class="trace" role="img" aria-label="Training history by epoch" data-zh-aria="逐轮训练记录"></svg>
+<div class="epochControls"><button id="prevEpoch" class="smallBtn" aria-label="Previous epoch" data-zh-aria="上一轮">−</button><input aria-label="Choose an epoch" data-zh-aria="查看第几轮" id="epoch" type="range" min="1" max="35" value="31"><button id="nextEpoch" class="smallBtn" aria-label="Next epoch" data-zh-aria="下一轮">+</button></div>
+</div><div>
+<div role="status"><div class="epochGrid"><div><span data-zh="当前轮次">Epoch</span><b id="epochNo"></b></div><div><span data-zh="训练损失">Training loss</span><b id="lossVal"></b></div><div><span id="readoutLabel" data-zh="验证准确率">Validation accuracy</span><b id="accuracyVal"></b></div></div>
+<p id="peak"></p><p id="notes"></p></div>
+<code id="runPath"></code>
+<div class="buttons"><button id="goMax" class="smallBtn" data-zh="跳到选中轮次">Selected epoch</button><button id="goLast" class="smallBtn" data-zh="最后一轮">Last epoch</button><a id="rawLog" href="runs/run_20261220_100312/history.csv" data-zh="原始记录">Raw log</a></div>
+</div></div>
+<p class="details"><span data-zh="拖动滑块或点击折线图查看每一轮。先对比 ">Use the slider or click the curve. Compare epochs 31 and 34 of </span><code>max3_s17</code><span data-zh=" 的第 31 和 34 轮，再切换到种子 42。为什么训练损失曲线的最低点未必适合选模型？">, then switch to seed 42. Why might the lowest training loss be a poor way to choose a checkpoint?</span></p>
+</section>
+<section class="card methods" id="learn">
+<span class="k" data-zh="07 &nbsp; 训练与代码">07 &nbsp; TRAINING AND CODE</span>
+<h2 data-zh="从容易动手的部分开始">Follow one example through the code</h2>
+<p data-zh="先在副本上尝试。每改一处，比较真实输入和输出，再用自己的话解释变化。">Try one change at a time in a copy. Check the actual inputs and outputs and explain what changed.</p>
+<div class="method"><b data-zh="入门 · 角度转下标">Start · Angle indices</b><p data-zh="每 30° 一张图。试着把 0°、60°、180° 一起转 330°，应该得到下标 11、1、5。想想为什么要对 12 取余。">Views are 30° apart. Rotate 0°, 60° and 180° by 330°. The indices should be 11, 1 and 5. Why take the remainder after dividing by 12?</p><a href="practice.py">make_layouts</a></div>
+<div class="method"><b data-zh="入门 · 按书桌计数">Start · Count by desk</b><p data-zh="把同一件物体的记录归到一起。在 desk_0109 上，36 次中相邻布局认对 18 次，对向布局认对 29 次。">Group records by object. For desk_0109 the adjacent layout got 18 of 36 trials right and the opposite layout got 29.</p><a href="desk_angles.py">count_desks</a></div>
+<div class="method"><b data-zh="入门 · 只移动第三台相机">Start · Move one camera</b><p data-zh="从 330° 出发，第三台偏移 210°，三张图应该是 330°、30°、180°。自己写一遍三张图的角度计算，再检查哪些角度会重复。">Start at 330° and set the third offset to 210°. The three angles should be 330°, 30° and 180°. Compute the angles and check for repeats.</p><a href="desk_sweep.py">triple</a></div>
+<div class="method"><b data-zh="入门 · 配对起点">Start · Pair the angles</b><p data-zh="把每个起点和下一格配对，345° 之后回到 0°。检查每个起点的四种对错情况加起来是否为 908 × 3。">Match each start with the next 15° step. Pair 345° with 0°. Check that the four outcomes for one start sum to 908 × 3.</p><a href="turn_check.py">compare_turns</a></div>
+<div class="method"><b data-zh="入门 · 读训练日志">Start · Read a log</b><p data-zh="对照第 31 和 34 轮。训练损失从 0.152 降到 0.141，验证准确率从 95.98% 降到 95.53%。解释为什么保存第 31 轮。">Between epochs 31 and 34 the training loss fell from 0.152 to 0.141 and validation accuracy fell from 95.98% to 95.53%. Why keep epoch 31?</p><a href="runs/run_20261220_100312/history.csv" data-zh="原始 CSV">Raw CSV</a></div>
+<div class="method"><b data-zh="入门 · 数图片出现次数">Start · Count image uses</b><p data-zh="把同一组三个偏移量加到全部 12 个起点上，数一数每张图被用到几次。为什么 36 轮训练中每张图正好用 9 次？">Apply the same three offsets to all twelve starts. Count how often each view appears. Why does each view appear nine times in 36 epochs?</p><a href="balanced.py">camera_indices</a></div>
+<div class="method"><b data-zh="核心 · 观察一次更新">Core · One update</b><p data-zh="在 zero_grad、backward 和 step 三行设断点。记录同一个权重更新前的值、梯度和更新后的值。观察同一批数据上的损失。">Pause at zero_grad, backward and step. Record one weight, its gradient and its updated value. Compare the losses on the same batch.</p><a href="learn_step.py">learn_step.py</a></div>
+<div class="method"><b data-zh="核心 · 读懂模型">Core · Pooling</b><p data-zh="看 128 × 3 × 512 的输入怎样变成 128 × 512，再输出 128 × 10。这里取的是每维特征的最大值。">Follow a 128 × 3 × 512 input. Taking the maximum of each feature across views gives 128 × 512. The head outputs 128 × 10 class scores.</p><a href="model.py" data-zh="模型定义">Model code</a></div>
+<h3 data-zh="核对本次训练，再试着改动代码">Reproduce the run before changing the code</h3>
+<p><span data-zh="按 ">Follow the </span><a href="README.md">README</a><span data-zh=" 安装依赖并激活环境后，在解压目录运行以下命令。第一条只执行一次真实的权重更新，不会覆盖已有模型。第二条重现全部离线检查。"> to install dependencies and activate the environment. Run these commands in the extracted folder. The first updates the weights once in memory. The second runs all offline checks.</span></p>
+<div class="cmd"><code>python learn_step.py --from-pack</code><code>python run_study.py</code></div>
+<p data-zh="按 README 准备完整数据和特征后，在项目目录打开 PowerShell，执行下面这条命令。它会另存两套训练记录、相机对照、样例预测和八张图。">For full training, first prepare the data and features as described in the README. In PowerShell, run the following command from the project folder. New folders hold both training logs, the camera comparisons, sample predictions and eight plots.</p>
+<div class="cmd"><code>&amp; .\.venv\Scripts\python.exe run_study.py --full</code></div>
+<p><span data-zh="只想练习时，将 ">For validation only, replace </span><code>--full</code><span data-zh=" 换成 "> with </span><code>--train</code><span data-zh="（35 轮）或 "> (35 epochs) or </span><code>--balanced</code><span data-zh="（36 轮），都只跑到验证集。完整复跑同样只用原始方案测试，追加对照只看验证集。"> (36 epochs). A full replay uses the original test protocol. The matched training comparison stays on validation.</span></p>
+<p><span data-zh="本次训练记录为 ">The recorded run is </span><code>run_20261220_100312</code><span data-zh="。复跑后对照 ">. Compare your log with the </span><a href="runs/run_20261220_100312/figures/loss.png" data-zh="参考曲线">reference curves</a>、<a href="configs/run_20261220_100312.csv" data-zh="模型索引">model index</a>、<a href="runs/run_20261220_100312/figures/counts.png" data-zh="视角数量">view counts</a>、<a href="runs/run_20261220_100312/scores.csv" data-zh="不同融合方法">pooling results</a><span data-zh=" 和自己的日志。编辑报告时，请核对每张图对应的运行名、实验结果和你自己的解释。">. Check that the figures, run names and conclusions agree.</span></p>
+</section>
+</main>
+<footer><span data-zh="CS460 · ModelNet10 · 仅限本地课程研究与复核">CS460 · ModelNet10 · Local study and review</span><a href="PROTOCOL.md" data-zh="实验设计与局限">Design and limits</a><a href="samples/ids.csv" data-zh="样本编号与标签">Sample labels</a><a href="SHA256SUMS.txt" data-zh="文件校验值">File checksums</a></footer>
+<script>
+/*LANGUAGE*/
+const files=/*LOCAL*/
+const sheet=files["samples/images/desk_0205.png"]
+document.getElementById('missingImages').hidden=Boolean(sheet)
+document.getElementById('photos').hidden=!sheet
+for(const link of document.links){
+ const path=link.getAttribute('href'),name=path.split(/[?#]/)[0]
+ if(!Object.hasOwn(files,name))continue
+ if(files[name])link.setAttribute('href',files[name]+path.slice(name.length))
+ else link.hidden=true
+}
+let exampleIndex=0,angleIndex=0,subset='all'
+function pageLink(path){
+ if(!zh)return path
+ const [base,anchor]=path.split('#')
+ return base+(base.includes('?')?'&':'?')+'lang=zh'+(anchor?'#'+anchor:'')
+}
+const labLinks=Array.from(document.links)
+ .filter(a=>a.id!=="offsetCase" && /\.html([?#]|$)/.test(a.getAttribute('href')))
+ .map(a=>[a,a.getAttribute('href')])
+const cases=[
+ [[0,30,60],"Night stand","床头柜","68.5%","All three views are on one side. The model predicts a night stand.","三个角度都集中在一侧，模型把它认成了床头柜。"],
+ [[0,120,240],"Desk","书桌","77.3%","The 240° view shows the drawers and the opening under the desk. The prediction is correct.","240° 可以看到抽屉和桌下开口。这组识别正确。"],
+ [[15,135,255],"Night stand","床头柜","58.3%","The cameras are still 120° apart. Turning the rig by 15° changes the prediction again.","相机仍然均匀分布。只转动 15°，预测就又变了。"]
+]
+function show(i){
+ exampleIndex=i
+ const [angles,name,cn,score,enNote,cnNote]=cases[i]
+ document.querySelectorAll("#tabs button").forEach((b,j)=>b.setAttribute("aria-pressed",i===j))
+ const out=document.querySelector("#prediction")
+ out.textContent=tr(name,cn)+" · "+score
+ out.style.color=name==="Desk"?"#006b5b":"#a2441d"
+ document.querySelector("#explain").textContent=tr(enNote+" The percentage is the top softmax score from max3_s17.",cnNote+"百分数是 max3_s17 对该次预测的最高分。")
+ if(!sheet)return
+ document.querySelector("#photos").innerHTML=angles.map(a=>{
+ const k=a/15,x=k%6*20,y=Math.floor(k/6)/3*100
+ return '<div><div class="picture" aria-label="'+a+tr('° view','° 视图')+'" role="img" style="background-position:'+x+'% '+y+'%"></div>'+a+'°</div>'
+ }).join("")
+}
+document.querySelectorAll("#tabs button").forEach((b,i)=>b.onclick=()=>show(i))
+
+
+const byId=id=>document.getElementById(id)
+const positions=/*POSITIONS*/
+function drawAngle(index){
+ angleIndex=index
+ const [third,hits,n,whole]=positions[index]
+ const polar=(d,r)=>[82+r*Math.sin(d*Math.PI/180),82+r*Math.cos(d*Math.PI/180)]
+ const fixed=[0,60],color="#066859",accent="#b14f1d"
+ let picture='<circle cx="82" cy="82" r="54" fill="#f4f7f5" stroke="#b8cfc8"/>'
+ for(let d=0;d<360;d+=30){
+  const [x,y]=polar(d,54),on=fixed.includes(d)||d===third,c=d===third?accent:color
+  if(on){
+   const [a,b]=polar(d,73)
+   picture+='<path d="M82 82L'+x+' '+y+'" stroke="'+c+'" stroke-width="2.1"/>'
+   picture+='<text text-anchor="middle" x="'+a+'" y="'+(b+4)+'" fill="'+c+'" font-size="12" font-weight="600">'+d+'°</text>'
+  }
+  picture+='<circle cx="'+x+'" cy="'+y+'" r="'+(on?5.6:2.6)+'" fill="'+(on?c:"#9eb6b1")+'"/>'
+ }
+ byId('dial').innerHTML=picture+'<circle cx="82" cy="82" r="5" fill="#173c40"/>'
+ byId('dial').setAttribute("aria-label",tr("Camera angles are 0°, 60° and ","相机位置为 0°、60° 和 ")+third+"°")
+ byId("angleTitle").textContent=tr("0°, 60°, ","0°、60°、")+third+"°"
+ byId("angleSummary").textContent=hits+" / "+n+tr(" correct · "," 次 · ")+(100*hits/n).toFixed(2)+"%"
+ byId("offsetInfo").textContent=tr("Across all 352 validation objects, including these 19 desks, this layout averaged ","在全部 352 件验证物体上，这个组合的平均准确率为 ")+(100*whole).toFixed(2)+tr("% accuracy.","%。其中包含这 19 张书桌。")
+ byId("offsetCase").href=pageLink((files["DeskLab.html"]||"DeskLab.html")+"?train=swap&id=desk_0143&seed=17&start=30&third="+third)
+ byId("offsetCase").textContent=tr("See the "+third+"° offset ↗","看偏移 "+third+"° 的图 ↗")
+ Array.from(byId("angles").children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+}
+positions.forEach(([d,hits],i)=>{
+ const button=document.createElement("button")
+ button.innerHTML=d+"°<small>"+hits+"</small>"
+ button.onclick=()=>drawAngle(i)
+ byId("angles").append(button)
+})
+angleIndex=positions.findIndex(r=>r[0]===180)
+
+const rates=/*LAYOUT_SCORES*/
+function matrix(tab){
+ const desks=tab==="desk",raw=rates[tab]
+ subset=tab
+ const labels=tr(["Adjacent","Opposite","Uniform"],["相邻","对向","均匀"])
+ document.querySelectorAll('#subset button').forEach(b=>b.setAttribute('aria-pressed',b.value===tab))
+ byId("matrixRows").innerHTML=raw.map((row,r)=>'<tr><th scope="row">'+labels[r]+'</th>'+row.map(([hit,total])=>{
+  const rate=100*hit/total, t=Math.min(1,Math.max(0,(rate-85)/12))
+  const color=[244-237*t,248-163*t,247-160*t].map(Math.round)
+  return '<td title="'+hit+' / '+total+'" style="color:'+(t>0.7?'white':'#163e43')+';background:rgb('+color.join(',')+')">'+rate.toFixed(2)+'%</td>'
+ }).join('')+'</tr>').join('')
+ byId('metricLabel').textContent=desks?tr('Desk recall','书桌召回率'):tr('Validation accuracy','验证准确率')
+ byId('matrixCaption').textContent=tr('Each cell covers '+(desks?'19 desks':'352 objects')+' × 3 seeds × 12 starts. Every start reuses the same objects.','每格 '+(desks?'19 张书桌':'352 件物体')+' × 3 个种子 × 12 个起点。起点不同，物体相同。')
+ byId('effectTitle').textContent=desks?tr('Both scored 609. Did they miss the same desks?','都是 609 次认对，错的是同一批吗？'):tr('Which score changed more after uniform training?','均匀训练后，哪一项变化更大？')
+ byId('effectText').textContent=desks?
+  tr('In the middle row, opposite and uniform each scored 609 out of 684. Each was uniquely right 19 times. Opposite did better on three desks, tied on twelve and did worse on four.','看中间一行。对向与均匀都答对 609 / 684 次，两个布局各有 19 次单独答对。按书桌汇总，对向在 3 张上更好，12 张打平，4 张更差。'):
+  tr('Compare the first and third rows. The score for uniform views rose by 0.28 points. The score for adjacent views fell by 0.57 points. That drop explains most of the wider gap. The differences use unrounded values.','从第一行换到第三行。均匀拍摄提高了 0.28 个百分点，相邻拍摄降低了 0.57 个百分点。两者差距扩大，主要是因为相邻拍摄的表现下降。数值先相减再四舍五入。')
+}
+document.querySelectorAll('#subset button').forEach(b=>b.onclick=()=>matrix(b.value))
+
+
+const logs=/*HISTORY*/
+const source=byId('logSource'),head=byId('head'),range=byId('epoch'),svg=byId('trace')
+let series=[],chosen=0,validation=false,displayMetric='loss'
+const pct=x=>(100*x).toFixed(2)+'%'
+function setLog(){
+ const rows=logs[source.value]
+ head.replaceChildren()
+ for(const name of Object.keys(rows))head.add(new Option(name,name))
+ if(rows['max3_s17'])head.value='max3_s17'
+ byId('rawLog').hidden=source.value==='own'
+ if(source.value!=='own')byId('rawLog').href='runs/'+source.value+'/history.csv'
+ setSeries()
+}
+function setSeries(){
+ series=logs[source.value][head.value]
+ validation=series[0].length===3
+ chosen=series.length-1
+ if(validation){
+  chosen=0
+  for(let k=1;k<series.length;k++)if(series[k][1]>series[chosen][1])chosen=k
+ }else displayMetric='loss'
+ byId('metricToggle').lastElementChild.disabled=!validation
+ range.max=series.length
+ range.value=chosen+1
+
+ updateCurve()
+}
+function updateCurve(){
+ byId('runPath').textContent=(source.value==='own'?tr('Local file / ','本地文件 / '):'runs/'+source.value+'/history.csv  ·  ')+head.value
+ const i=Number(range.value)-1, row=series[i], last=series.length-1
+ const acc=displayMetric==='val'
+ for(const b of byId('metricToggle').children)b.setAttribute('aria-pressed',b.value===displayMetric)
+ const points=series.map(r=>acc?r[1]/r[2]:r[0])
+ const low=acc?Math.max(0,(Math.floor(Math.min(...points)*20)-1)/20):0
+ const high=acc?1:Math.max(.1,Math.ceil(Math.max(...points)*5)/5)
+ const x=j=>56+475*j/Math.max(last,1),y=v=>170-144*(v-low)/(high-low)
+ let shapes=''
+ function line(x1,y1,x2,y2,color,width=1,dash=''){
+  shapes+='<line x1="'+x1+'" x2="'+x2+'" y1="'+y1+'" y2="'+y2+'" stroke="'+color+'" stroke-width="'+width+'" stroke-dasharray="'+dash+'"/>'
+ }
+ function textAt(x,y,s,align="middle",color="#486267"){
+  shapes+='<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" font-size="14" fill="'+color+'">'+s+'</text>'
+ }
+ for(let k=0;k<=4;k++){
+  const v=low+(high-low)*k/4
+  line(56,y(v),531,y(v),'#dbe5e1')
+  textAt(49,y(v)+5,acc?(v*100).toFixed(1)+'%':v.toFixed(2),'end')
+ }
+ const ticks=Math.min(7,last)
+ for(let k=0;k<=ticks;k++){
+  const n=Math.round(last*k/Math.max(1,ticks))
+  textAt(x(n),195,n+1)
+ }
+ const coords=points.map((p,k)=>x(k)+','+y(p)).join(' ')
+ shapes+='<polyline fill="none" stroke="#075d68" stroke-width="2.8" points="'+coords+'"/>'
+ line(x(chosen),20,x(chosen),171,'#9a451f',1.6,'5 4')
+ line(x(i),19,x(i),171,'#006b5b',1.5)
+ shapes+='<circle cx="'+x(i)+'" cy="'+y(points[i])+'" r="5.8" fill="#006b5b" stroke="white" stroke-width="2"/>'
+ textAt(x(i),15,i+1,"middle","#006b5b")
+ svg.innerHTML=shapes
+ byId('axis').textContent=(acc?tr('Accuracy','准确率'):tr('Cross-entropy','交叉熵'))+tr(' / Epoch · ',' / 轮次 · ')+(i===chosen?tr('Selected epoch','当前为选中轮次'):tr('Dashed line marks selection','虚线为选中轮次'))
+ byId('epochNo').textContent=i+1+' / '+series.length
+ byId('lossVal').textContent=row[0].toFixed(4)
+ byId('readoutLabel').textContent=validation?tr('Validation accuracy','验证准确率'):tr('Selected epoch','选中轮次')
+ byId('accuracyVal').textContent=validation?pct(row[1]/row[2]):chosen+1
+ const best=validation?pct(series[chosen][1]/series[chosen][2]):''
+ byId('peak').textContent=validation?tr('Validation accuracy first reached its peak of '+best+' at epoch '+(chosen+1)+'.','最高验证准确率 '+best+'，首次出现在第 '+(chosen+1)+' 轮。'):tr('The matched study always uses the last epoch.','按对照方案保留最后一轮。')
+ if(validation){
+  const score=row[1].toLocaleString("en-US")+' / '+row[2].toLocaleString("en-US")
+  const fewer=(series[chosen][1]-row[1]).toLocaleString("en-US")
+  const note=i===chosen?tr('Ties go to the earlier epoch.','验证准确率并列时选较早的一轮。'):tr(fewer+' fewer correct predictions than at the selected epoch.','与选中轮次相比，少答对 '+fewer+' 次。')
+  byId('notes').textContent=tr(score+' correct. ','当前轮次答对 '+score+' 次。')+note
+ }else byId('notes').textContent=tr('This log records training loss only. Validation took place after training, with epoch 36 fixed in advance.','这份日志只记录训练损失。验证在训练结束后进行，未用验证结果选择轮次。')
+ byId('prevEpoch').disabled=i===0
+ byId('nextEpoch').disabled=i===last
+ svg.setAttribute('aria-label',head.value+tr(' epoch ',' 第 ')+(i+1)+tr(', ',' 轮，')+(acc?tr('validation accuracy ','验证准确率 ')+pct(points[i]):tr('cross-entropy ','交叉熵 ')+points[i].toFixed(4)))
+}
+function jump(e){range.value=e;updateCurve()}
+range.oninput=updateCurve
+head.onchange=setSeries
+source.onchange=()=>{
+ byId('status').classList.remove('bad')
+ logMessage=source.value==='own'?['Showing a local log.','当前显示本机读取的记录。']:fileHint
+ byId('status').textContent=tr(...logMessage)
+ setLog()
+}
+for(const b of byId('metricToggle').children)b.onclick=()=>{displayMetric=b.value;updateCurve()}
+byId('goMax').onclick=()=>jump(chosen+1)
+byId('goLast').onclick=()=>jump(series.length)
+byId('prevEpoch').onclick=()=>jump(Number(range.value)-1)
+byId('nextEpoch').onclick=()=>jump(Number(range.value)+1)
+svg.addEventListener('click',e=>{
+ const pos=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
+ jump(1+Math.round((pos.x-56)/475*(series.length-1)))
+})
+setLog()
+const fileHint=['This file stays on your device.','只在本机读取，不会上传。']
+let logMessage=fileHint
+function badLog(en,cn){
+ const error=new Error(tr(en,cn))
+ error.messages=[en,cn]
+ throw error
+}
+
+function parseHistory(raw){
+ const lines=raw.replace(/^\uFEFF/,'').trim().split(/\r?\n/)
+ const schema=lines.shift()
+ const val=schema==="run,epoch,train_loss,val_accuracy,correct,total"
+ if(!val&&schema!=="run,epoch,train_loss")badLog("Choose a history.csv created by train.py or balanced.py.","请选择 train.py 或 balanced.py 生成的 history.csv。")
+ if(!lines.length)badLog("This log has a header but no data.","日志只有表头。")
+ const runs=Object.create(null)
+ for(let k=0;k<lines.length;k++){
+  const a=lines[k].split(','), [name,ep,loss,acc,right,total]=a
+  const bad=(en,cn)=>badLog('Row '+(k+2)+' '+en,'第 '+(k+2)+' 行'+cn)
+  if(a.length!==(val?6:3)||a.some(f=>!f.trim())||!/^[a-z0-9]+_s[0-9]+$/.test(name))bad('has an invalid format.','格式不对。')
+  const items=runs[name]??=[]
+  if(!Number.isSafeInteger(+ep)||+ep!==items.length+1||+ep>5000)bad('has a missing, repeated or out-of-range epoch.','轮次缺失、重复或超限。')
+  if(!Number.isFinite(+loss)||+loss<0)bad('has an invalid training loss.','训练损失无效。')
+  if(val){
+   if(!Number.isSafeInteger(+total)||+total<1||!Number.isSafeInteger(+right)||+right<0||+right>+total||
+      (items.length>0&&items[0][2]!==+total)||!Number.isFinite(+acc)||Math.abs(+right/+total-Number(acc))>1e-9)bad('has validation counts that disagree with the accuracy.','验证计数与准确率不一致。')
+   items.push([+loss,+right,+total])
+  }else items.push([+loss])
+ }
+ const lengths=Object.values(runs).map(a=>a.length)
+ if(new Set(lengths).size!==1)badLog('The models have different epoch counts. Wait for training to finish.','不同模型的轮次总数不一致，请等训练完成。')
+ if(!val&&lengths[0]!==36)badLog('A matched log must contain all 36 epochs.','相机对照日志应包含完整的 36 轮。')
+ return runs
+}
+byId('importButton').onclick=()=>byId('csvFile').click()
+byId('csvFile').onchange=async function(){
+ const file=this.files[0]
+ if(!file)return
+ const status=byId("status")
+ try{
+  if(file.size>2*1024*1024)badLog('Choose a training CSV of at most 2 MB.','请选择不超过 2 MB 的训练 CSV。')
+  const rows=parseHistory(await file.text())
+  logs.own=rows
+   if(!source.querySelector('[value="own"]'))source.add(new Option(tr('Local log','自己的日志'),'own'))
+  source.value='own'
+  setLog()
+  status.classList.remove('bad')
+  const count=Object.keys(rows).length
+  logMessage=['Loaded '+count+' local series. Reload to clear.','本机已读取 '+count+' 组记录。刷新后清除。']
+ }catch(e){
+  logMessage=e.messages||['Could not read the selected file.','无法读取所选文件。']
+  status.classList.add('bad')
+ }
+ status.textContent=tr(...logMessage)
+ this.value=''
+}
+useLanguages(()=>{
+ for(const [link,path] of labLinks)link.setAttribute('href',pageLink(path))
+ const local=source.querySelector('[value="own"]')
+ if(local)local.textContent=tr('Local log','自己的日志')
+ byId('status').textContent=tr(...logMessage)
+ show(exampleIndex)
+ Array.from(byId("angles").children).forEach((b,i)=>{
+  const [d,hits]=positions[i]
+  b.setAttribute("aria-label",tr("Offset "+d+"°, "+hits+" correct","偏移 "+d+" 度，答对 "+hits+" 次"))
+ })
+ drawAngle(angleIndex)
+ matrix(subset)
+ updateCurve()
+})
+</script></body></html>

@@ -18,6 +18,7 @@ def files_for_run(name):
     files = [
         "main.py", "model.py", "render.py", "prepare.py", "split_groups.py", "features.py",
         "train.py", "evaluate.py", "followup.py", "rotation.py", "sample.py", "plot.py",
+        "turn_check.py", "turn_demo.py", "turn_template.html", "tools/language.js",
         "demo.py", "demo_template.html", "practice.py", "read_log.py", "learn_step.py",
         "test_viewfusion.py", "check_env.py", "inspect_views.py", "tools/check_runs.py", "tools/check_results.py",
         "desk_swap.py", "desk_sweep.py", "plot_swap.py", "tools/check_swap.py", "tools/run_names.py",
@@ -52,6 +53,9 @@ def files_for_run(name):
     if (ROOT / folder / "desk_predictions.csv").is_file():
         paths.extend([folder / "desk_predictions.csv", folder / "desk_totals.csv",
                       Path("samples/desk_val.pt")])
+    turns = Path("experiments/turn15") / name / "headings.csv"
+    if (ROOT / turns).is_file():
+        paths.append(turns)
     study = Path("experiments/desk_swap")
     if (ROOT / study / name / "decisions.csv").is_file():
         paths.extend([study / "PLAN.md", study / name / "decisions.csv"])
@@ -106,6 +110,8 @@ def export(name, report, readme, offline_images=False, balanced=None):
         env = os.environ.copy()
         env["NUMBA_CACHE_DIR"] = str(Path(temp) / "numba")
         commands = [["tools/check_runs.py", "--source"], ["tools/check_results.py"], ["sample.py"]]
+        if (folder / "experiments/turn15" / name / "headings.csv").is_file():
+            commands.append(["turn_check.py"])
         if offline_images:
             commands.append(["sample.py", "--from-images"])
         for command in commands:

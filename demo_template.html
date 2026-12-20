@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ViewFusion · Three cameras</title>
+<title data-zh="ViewFusion · 三台相机">ViewFusion · Three cameras</title>
 <style>
 :root{--ink:#112d39;--teal:#006c69;--line:#d5dfde;--muted:#526a71;--orange:#a44923}
 *{box-sizing:border-box}
@@ -92,62 +92,69 @@ nav{min-height:56px}.brand{font-size:18px}.logo{width:22px}.navbuttons button{fo
 .slots{gap:6px}.slot{padding:5px}.slot .row{font-size:12px}.slot img{height:65px}#ring{width:69px;height:69px}
 #views{gap:4px}.photo img{height:51px}td,th{font-size:12px}.sub{font-size:14px}
 }
+#lang{border-radius:20px;border:1px solid #7a9ca0;color:white}
+@media(max-width:480px){.navbuttons{gap:3px}.navbuttons button{padding:6px 7px;font-size:12px}nav{gap:7px;flex-wrap:wrap;padding:7px 0}.brand{gap:5px}#lang{padding:6px 10px}}
+@media(max-width:360px){.navbuttons button{font-size:12px;padding:5px}nav .brand{font-size:16px}nav .logo{display:none}}
 </style>
 </head>
 <body>
 <header><nav>
 <div class="row brand"><svg class="logo" viewBox="0 0 30 32" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 2 28 9 15 16 2 9Z M2 9v14l13 7 13-7V9 M15 16v14 M9 13l6 9 6-9"/></svg>ViewFusion</div>
-<div class="navbuttons"><button id="explore" aria-pressed="true">Explorer</button><button id="results" aria-pressed="false">Results</button></div>
+<div class="navbuttons"><button id="explore" aria-pressed="true" data-zh="探索">Explorer</button><button id="results" aria-pressed="false" data-zh="实验结果">Results</button><button id="lang" lang="zh-Hans">中文</button></div>
 </nav></header>
 <main>
 <section id="lab">
 <div class="intro">
-<div><h1>Which three views would you choose?</h1><p class="sub">Select a layout, then rotate all three cameras in 15° steps.</p></div>
-<label class="row small">Test object <select id="object" aria-label="Choose a test object"></select></label>
+<div><h1 data-zh="只拍三张，你会选哪三个角度？">Which three views would you choose?</h1><p class="sub" data-zh="先选一种布局，再把三台相机一起转动，每次 15°。">Select a layout, then rotate all three cameras in 15° steps.</p></div>
+<label class="row small"><span data-zh="测试物体 ">Test object </span><select id="object" data-zh-aria="选择测试物体" aria-label="Choose a test object"></select></label>
 </div>
 <div class="grid">
 <div class="stage panel">
-<div class="row stageTitle"><div><div class="label">Ground truth</div><div id="truth"></div></div><span id="az"></span></div>
-<div id="stageWrap"><canvas id="canvas" aria-label="Drag to rotate the 3D preview"></canvas><img id="fallback" hidden alt="Camera view"><svg id="ring" viewBox="0 0 100 100" aria-label="Selected views from above"></svg></div>
-<div class="row across"><span id="hint" class="small">Drag to rotate the preview only</span><button id="reset">Reset pose</button></div>
+<div class="row stageTitle"><div><div class="label" data-zh="真实类别">Ground truth</div><div id="truth"></div></div><span id="az"></span></div>
+<div id="stageWrap"><canvas id="canvas" data-zh-aria="拖动旋转 3D 预览" aria-label="Drag to rotate the 3D preview"></canvas><img id="fallback" hidden data-zh-alt="相机视图" alt="Camera view"><svg id="ring" viewBox="0 0 100 100" data-zh-aria="俯视所选相机位置" aria-label="Selected views from above"></svg></div>
+<div class="row across"><span id="hint" class="small" data-zh="拖动只会旋转预览图">Drag to rotate the preview only</span><button id="reset" data-zh="重置姿态">Reset pose</button></div>
 </div>
 <div class="control panel">
 <div class="toolbar">
-<h2>Camera layout</h2>
-<div class="buttons" id="presets"><button data-view="0-1-2">Adjacent</button><button data-view="0-4-8">Uniform</button><button id="chosen">Validation layout</button></div>
+<h2 data-zh="相机布局">Camera layout</h2>
+<div class="buttons" id="presets"><button data-view="0-1-2" data-zh="相邻">Adjacent</button><button data-view="0-4-8" data-zh="均匀">Uniform</button><button id="chosen" data-zh="验证集选出的布局">Validation layout</button></div>
 </div>
-<div class="turnbar"><div class="buttons"><button id="back" aria-label="Turn all cameras back 15 degrees">−15°</button><strong id="turnValue" aria-live="polite">0°</strong><button id="next" aria-label="Turn all cameras forward 15 degrees">+15°</button><button class="small" id="zero">Reset turn</button></div><span class="small" id="gridTag">Original views</span></div>
+<div class="turnbar"><div class="buttons"><button id="back" data-zh-aria="所有相机后转 15 度" aria-label="Turn all cameras back 15 degrees">−15°</button><strong id="turnValue" aria-live="polite">0°</strong><button id="next" data-zh-aria="所有相机前转 15 度" aria-label="Turn all cameras forward 15 degrees">+15°</button><button class="small" id="zero" data-zh="重置角度">Reset turn</button></div><span class="small" id="gridTag" data-zh="原始视角">Original views</span></div>
 <div id="slots" class="slots"></div>
-<p class="small">Bars show attention weights. Select a view to inspect it in 3D.</p>
+<p class="small" data-zh="色条表示注意力权重。点击一张图，在 3D 预览中查看这个角度。">Bars show attention weights. Select a view to inspect it in 3D.</p>
 <table aria-live="polite">
-<thead><tr><th>Fusion</th><th>Prediction</th><th>Match</th><th>Top score</th></tr></thead>
+<thead><tr><th data-zh="融合方式">Fusion</th><th data-zh="预测类别">Prediction</th><th data-zh="是否正确">Match</th><th data-zh="最高分">Top score</th></tr></thead>
 <tbody id="predictions"></tbody>
 </table>
 </div>
 </div>
 <div class="panel catalog">
-<div class="row across"><h2>12 camera positions</h2><p class="help">Select a view above, then choose a replacement below.</p></div>
+<div class="row across"><h2 data-zh="12 个相机位置">12 camera positions</h2><p class="help" data-zh="先点上面的一张图，再选下面的视角替换。">Select a view above, then choose a replacement below.</p></div>
 <div id="views"></div>
 </div>
 <footer id="record"></footer>
 </section>
 <section id="study" hidden>
-<div class="intro"><div><h1>Three cameras, equal image budgets</h1><p class="sub">Max pooling · 908 official test objects · Three training seeds</p></div>
-<div class="buttons" id="grids"><button data-offset="0" aria-pressed="true">Original grid</button><button data-offset="15">Shifted by 15°</button></div></div>
-<div class="steps"><div class="panel"><span class="small">Adjacent views</span><strong id="adj"></strong></div><div class="panel"><span class="small">Uniform views</span><strong id="uni"></strong></div><div class="panel"><span class="small">Paired gain</span><strong id="gain"></strong></div></div>
+<div class="intro"><div><h1 data-zh="三台相机，相同的图片数量">Three cameras, equal image budgets</h1><p class="sub" data-zh="最大池化 · 908 件正式测试物体 · 三个训练种子">Max pooling · 908 official test objects · Three training seeds</p></div>
+<div class="buttons" id="grids"><button data-offset="0" aria-pressed="true" data-zh="原始角度">Original grid</button><button data-offset="15" data-zh="偏转 15°">Shifted by 15°</button></div></div>
+<div class="steps"><div class="panel"><span class="small" data-zh="相邻布局">Adjacent views</span><strong id="adj"></strong></div><div class="panel"><span class="small" data-zh="均匀布局">Uniform views</span><strong id="uni"></strong></div><div class="panel"><span class="small" data-zh="配对差值">Paired gain</span><strong id="gain"></strong></div></div>
 <p id="ci" class="sub"></p>
 <div class="panel study">
-<div class="buttons" id="chartButtons"><button data-plot="rotation">Rig rotation</button><button data-plot="angles">Camera triples</button><button data-plot="counts">View budget</button><button data-plot="loss">Training log</button><button data-plot="confusion">Errors</button></div>
+<div class="buttons" id="chartButtons"><button data-plot="rotation" data-zh="相机旋转">Rig rotation</button><button data-plot="angles" data-zh="三视角组合">Camera triples</button><button data-plot="counts" data-zh="视角数量">View budget</button><button data-plot="loss" data-zh="训练日志">Training log</button><button data-plot="confusion" data-zh="分类错误">Errors</button></div>
 <img id="plot" alt="Experiment plot"><p id="caption"></p>
 </div>
-<footer>Results cover the full test split. The ten objects in Explorer were selected to illustrate both successes and failures.</footer>
+<footer data-zh="结果覆盖整个测试集。探索页的十件物体用于展示预测正确和错误的样例。">Results cover the full test split. The ten objects in Explorer were selected to illustrate both successes and failures.</footer>
 </section>
 </main>
 <script>
+/*LANGUAGE*/
 const data=/*DATA*/null;
 const el=id=>document.getElementById(id);
 const pct=x=>(100*x).toFixed(1)+'%';
 const names=['Max','Mean','Attention'];
+const namesCN={desk:"书桌",bed:"床",sofa:"沙发",dresser:"斗柜",night_stand:"床头柜",monitor:"显示器",table:"普通桌",bathtub:"浴缸",toilet:"马桶",chair:"椅子"};
+const labelFor=key=>tr(key.replace('_',' '),namesCN[key]);
+let currentPlot="rotation",currentGrid="0";
 let current=data.objects[0], views=[0,4,8], active=0;
 let azimuth=30, elevation=30, turn=0;
 
@@ -167,7 +174,7 @@ function showRing(selected){
   el('ring').innerHTML=svg+'<circle cx="50" cy="50" r="3" fill="#112d39"/>';
 }
 function cameraImage(i){
-  return '<img alt="View at '+degrees(i)+' degrees" src="data:image/png;base64,'+pictures()[i]+'">';
+  return '<img alt="'+tr('View at '+degrees(i)+' degrees',degrees(i)+'° 视图')+'" src="data:image/png;base64,'+pictures()[i]+'">';
 }
 function catalog(){
   el('views').innerHTML=pictures().map((_,i)=>'<button class="photo" data-i="'+i+'" onclick="choose('+i+')">'+cameraImage(i)+degrees(i)+'°</button>').join('');
@@ -178,9 +185,9 @@ function update(){
   const key=ordered.join('-');
   const lookup=turn%30 ? current.shiftedPred : current.pred;
   const entry=lookup[key];
-  el('truth').textContent=current.label.replace('_',' ');
+  el('truth').textContent=labelFor(current.label);
   el('turnValue').textContent=turn+'°';
-  el('gridTag').textContent=turn%30?'Half-step views':'Original views';
+  el('gridTag').textContent=turn%30?tr('Half-step views','偏转 15°'):tr('Original views','原始视角');
   el('slots').innerHTML=selected.map((i,j)=>{
     const weight=entry.weights[ordered.indexOf(i)];
     return '<button class="slot" aria-pressed="'+(j===active)+'" onclick="slot('+j+')">'+cameraImage(i)+
@@ -189,8 +196,8 @@ function update(){
   }).join('');
   el('predictions').innerHTML=entry.models.map(([label,p],i)=>{
     const match=label===current.label;
-    return '<tr><td>'+names[i]+'</td><td>'+label.replace('_',' ')+'</td><td class="'+(match?'good':'miss')+'">'+
-      (match?'Yes':'No')+'</td><td>'+pct(p)+'</td></tr>';
+    return '<tr><td>'+tr(names,['最大值','平均值','注意力'])[i]+'</td><td>'+labelFor(label)+'</td><td class="'+(match?'good':'miss')+'">'+
+      (match?tr('Yes','是'):tr('No','否'))+'</td><td>'+pct(p)+'</td></tr>';
   }).join('');
   const base=views.slice().sort((a,b)=>a-b).join('-');
   for(const b of el('presets').children)b.setAttribute('aria-pressed',b.dataset.view===base);
@@ -229,7 +236,7 @@ for(const b of el('presets').children)b.onclick=()=>{views=b.dataset.view.split(
 el('back').onclick=()=>rotate(-15);
 el('next').onclick=()=>rotate(15);
 el('zero').onclick=()=>rotate(-turn);
-el('record').textContent=data.run+' · ModelNet10 · Seed 17 · Each of the ten examples has 220 triples on each of two camera grids. Scores come from the saved heads. Dragging only rotates the preview.';
+
 
 // The mesh is only for inspection. Predictions always use the three marked cameras.
 function makePreview(){
@@ -277,7 +284,7 @@ function makePreview(){
     gl.uniform2f(angle,azimuth*Math.PI/180,elevation*Math.PI/180);
     gl.uniform2f(size,small/canvas.width,small/canvas.height);
     gl.drawArrays(gl.TRIANGLES,0,count);
-    el('az').textContent=Math.round(azimuth)+'° az · '+Math.round(elevation)+'° el';
+    el('az').textContent=Math.round(azimuth)+tr('° az · ','° 方位角 · ')+Math.round(elevation)+tr('° el','° 仰角');
   }
   let last;
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);last=e};
@@ -294,18 +301,19 @@ let preview;
 try{preview=makePreview()}catch(err){console.warn(err)}
 if(!preview){
   el('canvas').hidden=true;el('fallback').hidden=false;el('reset').hidden=true;
-  el('hint').textContent='Selected view · 3D preview requires WebGL 2';
+
 }
 function resetPose(){azimuth=30;elevation=30;if(preview)preview.draw()}
 el('reset').onclick=resetPose;
 window.addEventListener('resize',()=>{if(preview)preview.draw()});
 function gridStats(key){
+  currentGrid=key;
   const stats=data.rotation[key];
   const number=x=>(100*x).toFixed(2);
   el('adj').textContent=number(stats.adjacent)+'%';
   el('uni').textContent=number(stats.uniform)+'%';
-  el('gain').textContent=(stats.gain>=0?'+':'')+number(stats.gain)+' pp';
-  el('ci').textContent='The 95% paired bootstrap interval spans '+stats.interval.map(number).join(' to ')+' percentage points. Each draw keeps related objects together in '+data.results.equal_groups.n+' silhouette groups.';
+  el('gain').textContent=(stats.gain>=0?'+':'')+number(stats.gain)+tr(' pp',' 个百分点');
+  el('ci').textContent=tr('The 95% paired bootstrap interval spans '+stats.interval.map(number).join(' to ')+' percentage points. Each draw keeps related objects together in '+data.results.equal_groups.n+' silhouette groups.','配对重采样的 95% 区间为 '+stats.interval.map(number).join(' 到 ')+' 个百分点。按 '+data.results.equal_groups.n+' 个轮廓组抽样，组内相似物体一起保留。');
   for(const b of el('grids').children)b.setAttribute('aria-pressed',b.dataset.offset===key);
 }
 for(const b of el('grids').children)b.onclick=()=>gridStats(b.dataset.offset);
@@ -316,10 +324,18 @@ const labels={
   loss:'Raw epochs from the two seed 17 runs. Dots mark the saved validation checkpoints. The three-view model is evaluated over all 220 triples.',
   confusion:'Rows show ground-truth classes. The percentages combine four distinct uniform triples and three seeds. Values below 0.5% are hidden.'
 };
+const captionsCN={
+  rotation:'左图每个点是固定起点下三个种子的平均结果。验证集选出的布局也随相机转动。右图的区间按整个轮廓组重采样。',
+  angles:'每个点是一组三视角，圆圈表示在验证集上选出的组合。右图比较相同测试物体上的各类召回率变化。',
+  counts:'折线连接三个种子的平均值，小点表示各次训练的结果。右边把同一个正方形布局每次旋转 15°。圆点和菱形分别表示原始与新增的方向。',
+  loss:'种子 17 的两次训练。每个点对应一轮，实心圆是根据验证集保存的轮次。三视角模型验证全部 220 种组合。',
+  confusion:'每行是一种真实类别。百分比汇总了四组不同的均匀布局和三个种子。低于 0.5% 的数值已隐藏。'
+};
 function plot(key){
-  el('plot').alt=labels[key];
+  currentPlot=key;
+  el('plot').alt=tr(labels,captionsCN)[key];
   el('plot').src='data:image/png;base64,'+data.plots[key];
-  el('caption').textContent=labels[key];
+  el('caption').textContent=tr(labels,captionsCN)[key];
   for(const b of el('chartButtons').children)b.setAttribute('aria-pressed',b.dataset.plot===key);
 }
 for(const b of el('chartButtons').children)b.onclick=()=>plot(b.dataset.plot);
@@ -332,7 +348,16 @@ function tab(results){
 }
 el('explore').onclick=()=>tab(false);
 el('results').onclick=()=>tab(true);
-loadObject();gridStats('0');plot('rotation');
+loadObject();
+useLanguages(()=>{
+  el('record').textContent=data.run+tr(' · ModelNet10 · Seed 17 · Each sample has 220 triples on each grid. Scores come from the saved heads. Dragging rotates only the preview.',' · ModelNet10 · 种子 17 · 每件样例在每套角度上都有 220 组三视角预测。分数来自保存的分类头。拖动只会改变预览方向。');
+  if(!preview)el('hint').textContent=tr('Selected view · 3D preview requires WebGL 2','已选视角 · 3D 预览需要 WebGL 2');
+  catalog();
+  update();
+  gridStats(currentGrid);
+  plot(currentPlot);
+  if(preview&&!el('lab').hidden)preview.draw();
+});
 </script>
 </body>
 </html>

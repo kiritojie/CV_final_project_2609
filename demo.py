@@ -73,6 +73,7 @@ def build(name=MAIN):
     rotation = json.loads((folder / "rotation.json").read_text())
     data = dict(objects=examples, results=results, rotation=rotation, plots=plots, run=name)
     template = (ROOT / "demo_template.html").read_text(encoding="utf-8")
+    template = template.replace("/*LANGUAGE*/", (ROOT / "tools/language.js").read_text(encoding="utf-8"))
     output = ROOT / "demo_data" / f"ViewFusion_{name}.html"
     output.parent.mkdir(exist_ok=True)
     output.write_text(template.replace("/*DATA*/null", json.dumps(data, separators=(",", ":"))),

@@ -149,7 +149,8 @@ const ids=Object.keys(data.desks)
 const layouts=Object.keys(data.angles)
 const starts=Array.from({length:12},(_,i)=>i*30)
 const first=ids.includes("desk_0195")?"desk_0195":ids[0]
-let seed=data.seeds[0], turn=0, zh=location.hash==="#zh"
+let seed=data.seeds[0], turn=0
+let zh=new URLSearchParams(location.search).get("lang")==="zh" || location.hash==="#zh"
 const text=(en,cn)=>zh?cn:en
 const title=layout=>({pair:text("Retained pair","保留两张"),adjacent:text("Adjacent","相邻布局"),opposite:text("Opposite pair","对向布局"),uniform:text("Uniform","均匀布局")})[layout]
 const params=new URLSearchParams(location.search)
@@ -285,7 +286,11 @@ function drawSummary(){
 }
 function render(){
  document.documentElement.lang=zh?"zh-Hans":"en"
+ el("lang").lang=zh?"en":"zh-Hans"
  el("lang").textContent=zh?"English":"中文"
+ document.title=text("ViewFusion · The third camera","ViewFusion · 第三台相机")
+ el("prev").setAttribute("aria-label",text("Previous start","上一个起点"))
+ el("next").setAttribute("aria-label",text("Next start","下一个起点"))
  el("tag").textContent=text("Validation only","仅验证集")
  el("question").textContent=text("Does the opposite side help?","看到书桌的另一面，会更容易识别吗？")
  el("lead").textContent=text("Compare the same desk from three directions. Change one camera or turn the whole rig.","观察同一张书桌。前两组只移动一台相机，再和三台相机均匀分布时的结果比较。")

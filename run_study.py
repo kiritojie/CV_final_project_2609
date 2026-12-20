@@ -26,7 +26,8 @@ def check_files():
     checked = 0
     for line in manifest.read_text(encoding="utf-8").splitlines():
         sha, name = line.split("  ", 1)
-        if not name.startswith(("samples/", "runs/", "configs/", "cache/", "experiments/desk_swap/")):
+        if not name.startswith(("samples/", "runs/", "configs/", "cache/", "experiments/desk_swap/",
+                                "experiments/turn15/")):
             continue
         path = ROOT / name
         if not path.is_file():
@@ -80,12 +81,15 @@ def full_run(name):
     make = [] if (ROOT / "samples/features24.pt").is_file() else ["--make-pack"]
     run("sample.py", "--name", name, "--save", *make)
     run("sample.py", "--name", name, "--from-images")
+    run("turn_check.py", "--name", name, "--csv", f"experiments/turn15/{name}/headings.csv")
+    run("turn_demo.py", "--name", name)
     run("tools/check_results.py", "--name", name)
     run("plot.py", "--name", name)
     run("main.py", "--name", name, "--id", "desk_0205")
     print("\nFull run verified. Main test results:", ROOT / "runs" / name / "summary.json")
     print("Raw loss log:", ROOT / "runs" / name / "history.csv")
     print("Validation-only study:", ROOT / "runs" / matched / "scores.csv")
+    print("Rotation viewer:", ROOT / "demo_data" / f"Turns_{name}.html")
     print("Desk viewer:", ROOT / "demo_data" / f"Desks_{name}_{matched}_swap.html")
 
 
@@ -103,6 +107,8 @@ def check_saved():
     import plot_balanced
     import plot_swap
     import sample
+    import turn_check
+    import turn_demo
     from tools import check_desks, check_results, check_runs
 
     torch.set_num_threads(2)
@@ -110,6 +116,7 @@ def check_saved():
     print("\nChecking", MAIN)
     check_runs.check_runs(MAIN, source=True)
     check_results.check_results(MAIN)
+    _, predictions, *_ = turn_check.analyze(ROOT, MAIN)
     check_desks.check(MAIN)
     plot.plot(MAIN, output=out)
 
@@ -117,6 +124,7 @@ def check_saved():
     if (ROOT / "samples/features24.pt").is_file():
         main.show_example("desk_0205", [0, 120, 240], MAIN)
         sample.replay(MAIN)
+        turn_demo.check_samples(MAIN, predictions)
     else:
         print("Cached test features not present. Skipping feature replay.")
     if (ROOT / "samples/resnet18_features.pt").is_file():

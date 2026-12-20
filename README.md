@@ -39,6 +39,7 @@ One grayscale image is the baseline. For three images, a frozen ResNet-18 produc
 | Twelve views, max | 91.45 | 91.18 |
 
 - **Primary estimate.** For each object, average correctness over camera starts and seeds 17, 42 and 73. Subtract adjacent from evenly spaced. The mean difference is **+1.39 percentage points**. The paired 95% bootstrap interval is **+0.86 to +1.93**, resampling 882 silhouette groups together with all their members. The difference was positive on 166 objects, negative on 69 and zero on 673. The interval holds the trained models fixed.
+- **What changes after a 15° turn?** Uniform led at 20 of 24 starts. Its predictions were right both before and after the turn in 88.02% of pairs, compared with 86.13% for adjacent. The difference from the raw counts was +1.88 points (95% interval +1.27 to +2.51). This [exploratory check](experiments/turn15/README.md) reuses the same test objects.
 - **Does a single layout transfer?** The validation choice (60°, 90°, 240°) scored 91.04% on test at that orientation and 90.10% averaged over rotations. Wider spacing helped desks most, while tables and night stands had a small decrease in recall.
 - **Sensitivity to repeated shapes.** Giving each silhouette group equal weight produced +1.41 points. Removing the 94 test objects in groups that also contained excluded training IDs left 814 test objects and a gain of +1.43 points (95% interval +0.87 to +2.00). The main estimate retains all 908.
 - **New views of the same objects.** Re-rendering each camera 15° farther around the object gave 88.71% adjacent and 91.02% evenly spaced. The gain increased by 0.92 points. This result mainly reflects lower accuracy for adjacent views. It gives no evidence about new categories or real photographs.
@@ -73,7 +74,7 @@ For the **CUDA** environment used for training on an RTX 4060 Laptop GPU, use `&
 
 ### Check the results without downloading data
 
-After installing the packages, `& $py run_study.py` checks the recorded 35-epoch and 36-epoch studies. It recomputes the camera comparisons, checks the desk tables and writes eight plots to `output/curve_check/`. It also replays local feature packs and PNG sheets when available. The public checkout omits the packs, images and pretrained encoder. The commands below use `run_20261220_100312` by default. The `cache/v2` path is the data version.
+After installing the packages, `& $py run_study.py` checks the recorded 35-epoch and 36-epoch studies. It recomputes the camera comparisons, verifies all 48 starting-angle rows, checks the desk tables and writes eight plots to `output/curve_check/`. It also replays local feature packs and PNG sheets when available. The public checkout omits the packs, images and pretrained encoder. The commands below use `run_20261220_100312` by default. The `cache/v2` path is the data version.
 
 ```powershell
 & $py -m pip check
@@ -84,11 +85,15 @@ After installing the packages, `& $py run_study.py` checks the recorded 35-epoch
 & $py inspect_views.py
 & $py tools/check_swap.py
 & $py desk_sweep.py
+& $py turn_check.py
+& $py study_page.py
 & $py plot.py --loss-only --output output/curve_check
 & $py plot.py --output output/figures
 ```
 
 [read_log.py](read_log.py) uses only Python’s standard library. It shows the requested epochs and the first validation maximum over the entire run. `--source` compares six training files with the hashes recorded during training. Omit this flag to inspect an earlier run after editing the code. The run check matches 24 checkpoints with 840 rows of [unmodified loss and validation data](runs/run_20261220_100312/history.csv). The result check recomputes the camera comparisons and intervals from saved class predictions. It also checks split membership when `cache/v2/split.csv` is present. The first plot command recreates `output/curve_check/loss.png` for `max1_s17` and `max3_s17`. Add `--seed 42` to inspect a different run.
+
+Open `ViewFusion_local.html` after running [study_page.py](study_page.py). The page opens in English. Select **中文** to switch to Chinese and **English** to switch back. The selected object, camera layout, epoch and any local CSV stay in place. The page reads imported logs in memory only. It links to local viewers and documents when present. Rebuild the page after adding viewers.
 
 ### Predict a named example
 
@@ -103,15 +108,17 @@ A public checkout has the exact [test IDs and labels](samples/ids.csv). To obtai
 & $py sample.py --from-images
 & $py sample.py --from-cad
 & $py demo.py
+& $py turn_demo.py
+& $py study_page.py
 ```
 
-On a fresh checkout `sample.py` renders the ten named objects and caches their features. It verifies 100 labels and scores against [sample_predictions.csv](runs/v2/sample_predictions.csv), allowing 0.0001 absolute score error. `--from-images` uses the PNG sheets and `--from-cad` renders them again. Each sheet has four rows of six grayscale images, starting at 0° and stepping by 15°. A single 224 × 224 input to `main.py --image` uses `max1_s17`.
+On a fresh checkout `sample.py` renders the ten named objects and caches their features. It verifies 100 labels and scores against [sample_predictions.csv](runs/run_20261220_100312/sample_predictions.csv), allowing 0.0001 absolute score error. `--from-images` uses the PNG sheets and `--from-cad` renders them again. Each sheet has four rows of six grayscale images, starting at 0° and stepping by 15°. A single 224 × 224 input to `main.py --image` uses `max1_s17`.
 
 The [image index](samples/image_hashes.csv) records the pixel order of each sheet. Both cached replay and PNG replay check those pixels. For offline PNG inference after downloading the weights, run `& $py offline_encoder.py`. This saves the original feature layers in `samples/resnet18_features.pt` and verifies each of the 120 tensors against the ImageNet checkpoint. `sample.py --from-images` also compares all 240 feature vectors with the cached values when available.
 
 For `desk_0205` the true class is desk. With `max3_s17.pt`, (0°, 120°, 240°) gives **desk 77.3%**. Switching to (0°, 30°, 60°) gives **night_stand 68.5%**. Turning the evenly spaced cameras by 15° gives **night_stand 58.3%**. These are top softmax scores.
 
-Open `demo_data/ViewFusion_v2.html` locally. Choose a sample, change a camera or turn all three by 15°. The page contains precomputed predictions for 220 triples on each of two angle grids per object. Dragging the mesh changes the preview only. The original ten examples were selected after v1 and retained in v2. The metrics above use all 908 objects.
+Open `demo_data/Turns_run_20261220_100312.html` to check the 15° turns. The viewer matches 1,440 predictions from the local pack against the saved labels. The 3D explorer is `demo_data/ViewFusion_run_20261220_100312.html`. Choose a sample, change a camera or turn all three by 15°. The page contains precomputed predictions for 220 triples on each of two angle grids per object. Dragging the mesh changes the preview only. The original ten examples were selected after v1 and retained in v2. The metrics above use all 908 objects.
 
 ### Train a new run
 
@@ -134,6 +141,8 @@ To run the main experiment one script at a time after preparation, use a new nam
 & $py rotation.py --name repeat
 & $py sample.py --name repeat --make-pack --save
 & $py sample.py --name repeat
+& $py turn_check.py --name repeat --csv experiments/turn15/repeat/headings.csv
+& $py turn_demo.py --name repeat
 & $py tools/check_runs.py --name repeat --source --output configs/repeat.csv
 & $py tools/check_results.py --name repeat
 & $py inspect_views.py --name repeat
